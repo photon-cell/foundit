@@ -21,6 +21,8 @@ function Navbar({ menuOpen, onMenuChange, onNavigate }) {
     .map((part) => part[0])
     .join('')
     .toUpperCase()
+  const avatarColors = { violet: '#9b7bff', blue: '#60a5fa', teal: '#34d399', rose: '#fb7185', amber: '#fbbf24' }
+  const avatarStyle = { '--profile-avatar-color': avatarColors[user?.user_metadata?.avatar_color] || avatarColors.violet }
 
   useEffect(() => {
     if (!user?.id) return undefined
@@ -105,7 +107,7 @@ function Navbar({ menuOpen, onMenuChange, onNavigate }) {
           </Link>
           {!loading && (user ? (
             <div className="nav-account">
-              <span className="nav-user"><span className="avatar nav-user-avatar">{initials}</span><span>{displayName}</span></span>
+              <Link className="nav-user" to="/profile" onClick={onNavigate}><span className="avatar nav-user-avatar profile-custom-avatar" style={avatarStyle}>{initials}</span><span>{displayName}</span></Link>
               <button className="nav-signout" onClick={handleSignOut} type="button">Sign out</button>
             </div>
           ) : (

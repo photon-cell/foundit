@@ -69,9 +69,31 @@ export function AuthProvider({ children }) {
     setUser(null)
   }, [])
 
+  const updateProfile = useCallback(async ({ fullName, bio, location, avatarColor }) => {
+    const { data, error: updateError } = await supabase.auth.updateUser({
+      data: {
+        full_name: fullName.trim(),
+        profile_bio: bio.trim(),
+        profile_location: location.trim(),
+        avatar_color: avatarColor,
+      },
+    })
+    if (updateError) throw updateError
+    setUser(data.user)
+    setSession((current) => current ? { ...current, user: data.user } : current)
+    return data.user
+  }, [])
+
+  const updatePassword = useCallback(async (password) => {
+    const { data, error: updateError } = await supabase.auth.updateUser({ password })
+    if (updateError) throw updateError
+    setUser(data.user)
+    setSession((current) => current ? { ...current, user: data.user } : current)
+  }, [])
+
   const value = useMemo(
-    () => ({ user, session, loading, error, signUp, signIn, signOut }),
-    [user, session, loading, error, signUp, signIn, signOut],
+    () => ({ user, session, loading, error, signUp, signIn, signOut, updateProfile, updatePassword }),
+    [user, session, loading, error, signUp, signIn, signOut, updateProfile, updatePassword],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

@@ -17,6 +17,8 @@ function DashboardPage() {
   const fullName = user.user_metadata?.full_name || 'Community member'
   const firstName = fullName.split(/\s+/)[0]
   const initials = fullName.split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()
+  const avatarColors = { violet: '#9b7bff', blue: '#60a5fa', teal: '#34d399', rose: '#fb7185', amber: '#fbbf24' }
+  const avatarStyle = { '--profile-avatar-color': avatarColors[user.user_metadata?.avatar_color] || avatarColors.violet }
   async function handleDelete(item) {
     if (window.confirm(`Delete the report for “${item.title}”? This cannot be undone.`)) {
       try {
@@ -64,7 +66,7 @@ function DashboardPage() {
         <div className="dashboard-topline"><div className="breadcrumb"><Link to="/">Home</Link><span>/</span><span>My dashboard</span></div><span className="dashboard-demo-label"><span className="live-dot" /> Signed in</span></div>
         <section className="dashboard-welcome">
           <div className="dashboard-profile">
-            <span className="avatar profile-avatar">{initials}</span>
+            <span className="avatar profile-avatar profile-custom-avatar" style={avatarStyle}>{initials}</span>
             <div><span className="eyebrow">Your community corner</span><h1>Welcome, {firstName}.</h1><p>Thank you for looking out for your community.</p></div>
           </div>
           <Link className="button button-primary" to="/report"><Plus size={17} /> New report</Link>
@@ -129,10 +131,10 @@ function DashboardPage() {
 
           <aside className="dashboard-sidebar">
             <div className="profile-card">
-              <div className="profile-card-top"><span className="avatar profile-avatar">{initials}</span><span className="profile-online"><span /> Active member</span></div>
+              <div className="profile-card-top"><span className="avatar profile-avatar profile-custom-avatar" style={avatarStyle}>{initials}</span><span className="profile-online"><span /> Active member</span></div>
               <h2>{fullName}</h2><p>Your account details stay private.</p>
               <div className="profile-location"><MapPin size={15} /> FoundIt community</div>
-              <div className="profile-card-footer"><span><Heart size={14} /> Community helper</span></div>
+              <div className="profile-card-footer"><span><Heart size={14} /> Community helper</span><Link className="text-link" to="/profile">Edit profile</Link></div>
             </div>
             <div className="dashboard-tip-card"><span className="tip-icon"><ShieldCheck size={18} /></span><h3>A little safety reminder</h3><p>Arrange handovers in a busy public place. Never share a verification code or payment details.</p><Link to="/report">Create a report <ArrowRight size={14} /></Link></div>
             <div className="dashboard-notice"><Bell size={16} /><p><strong>Public reports</strong><br />Reports can be viewed by anyone. Avoid publishing private identifying details.</p></div>

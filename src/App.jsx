@@ -14,6 +14,7 @@ const HomePage = lazy(() => import('./pages/HomePage.jsx'))
 const ItemDetailsPage = lazy(() => import('./pages/ItemDetailsPage.jsx'))
 const MessagesPage = lazy(() => import('./pages/MessagesPage.jsx'))
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage.jsx'))
+const ProfilePage = lazy(() => import('./pages/ProfilePage.jsx'))
 const ReportPage = lazy(() => import('./pages/ReportPage.jsx'))
 
 function RouteLoading() {
@@ -42,6 +43,7 @@ function App() {
                     <Route path="/report" element={<ProtectedRoute><ReportPage /></ProtectedRoute>} />
                     <Route path="/dashboard" element={<ProtectedRoute><DashboardPage /></ProtectedRoute>} />
                     <Route path="/messages" element={<ProtectedRoute><MessagesPage /></ProtectedRoute>} />
+                    <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
                     <Route path="*" element={<NotFoundPage />} />
                   </Routes>
                 </Suspense>
