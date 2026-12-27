@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useAuth } from '../hooks/useAuth.js'
 import { useToast } from '../hooks/useToast.js'
 import { supabase } from '../lib/supabaseClient.js'
-import { fetchClaimsForUser } from '../services/claimsService.js'
+import { fetchClaimNotificationContext } from '../services/claimsService.js'
 
 import { NotificationsContext } from './notificationsContext.js'
 
@@ -10,6 +10,7 @@ export function NotificationsProvider({ children }) {
   const { user } = useAuth()
   const toast = useToast()
   const [notificationState, setNotificationState] = useState({ userId: '', entries: [] })
+  const seenMessageIds = useRef(new Set())
   const notifications = notificationState.userId === user?.id ? notificationState.entries : []
 
   const addNotification = useCallback((entry) => {
@@ -20,20 +21,20 @@ export function NotificationsProvider({ children }) {
   useEffect(() => {
     if (!user?.id) return undefined
     let active = true
-    let claimIds = new Set()
-    fetchClaimsForUser(user.id).then((claims) => {
-      if (active) claimIds = new Set(claims.map((claim) => claim.id))
-    }).catch((error) => console.warn('Unable to prepare message notifications.', error))
-
     const channel = supabase.channel(`foundit-notifications-${user.id}`)
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'claim_messages' }, (payload) => {
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'claim_messages' }, async (payload) => {
         const row = payload.new
-        if (row.sender_id !== user.id && claimIds.has(row.claim_id)) {
-          addNotification({ title: 'New message', detail: row.body, to: '/messages', createdAt: row.created_at })
+        if (row.sender_id === user.id || seenMessageIds.current.has(row.id)) return
+        seenMessageIds.current.add(row.id)
+        try {
+          const context = await fetchClaimNotificationContext(row.claim_id)
+          if (!active || !context) return
+          addNotification({ title: `New message on “${context.itemTitle}”`, detail: row.body, to: '/messages', createdAt: row.created_at })
+        } catch (error) {
+          console.warn('Unable to verify a new message notification.', error)
         }
       })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'claims', filter: `owner_id=eq.${user.id}` }, (payload) => {
-        claimIds.add(payload.new.id)
         addNotification({ title: 'New claim', detail: 'Someone is interested in your report.', to: '/messages', createdAt: payload.new.created_at })
       })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'items' }, (payload) => {

@@ -17,16 +17,16 @@ function MessagesPage() {
   const visible = useMemo(() => claims.filter((claim) => filter === 'all' || (filter === 'incoming' ? claim.isIncoming : !claim.isIncoming)), [claims, filter])
 
   const refresh = async () => {
-    try { setClaims(await fetchClaimsForUser(user.id)); setError(''); return true }
+    try { setClaims(await fetchClaimsForUser(user.id, user)); setError(''); return true }
     catch (loadError) { setError(loadError.message || 'Unable to load your messages.'); return false }
     finally { setLoading(false) }
   }
 
   useEffect(() => {
     let active = true
-    fetchClaimsForUser(user.id).then((rows) => { if (active) setClaims(rows) }).catch((loadError) => { if (active) setError(loadError.message || 'Unable to load your messages.') }).finally(() => { if (active) setLoading(false) })
+    fetchClaimsForUser(user.id, user).then((rows) => { if (active) setClaims(rows) }).catch((loadError) => { if (active) setError(loadError.message || 'Unable to load your messages.') }).finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [user.id])
+  }, [user])
 
   function chooseClaim(id) { setParams(id ? { claim: id } : {}) }
 

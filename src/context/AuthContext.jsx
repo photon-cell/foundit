@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AuthContext } from './authContext.js'
 import { supabase } from '../lib/supabaseClient.js'
+import { updateProfileDisplayName } from '../services/claimsService.js'
 
 export function AuthProvider({ children }) {
   const [session, setSession] = useState(null)
@@ -79,10 +80,11 @@ export function AuthProvider({ children }) {
       },
     })
     if (updateError) throw updateError
+    await updateProfileDisplayName(user, fullName)
     setUser(data.user)
     setSession((current) => current ? { ...current, user: data.user } : current)
     return data.user
-  }, [])
+  }, [user])
 
   const updatePassword = useCallback(async (password) => {
     const { data, error: updateError } = await supabase.auth.updateUser({ password })

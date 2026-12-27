@@ -2,6 +2,7 @@ import { ArrowRight, Check, KeyRound, MapPin, Palette, ShieldCheck, UserRound } 
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth.js'
+import { useItems } from '../hooks/useItems.js'
 
 const AVATAR_COLORS = [
   { value: 'violet', label: 'Violet', color: '#9b7bff' },
@@ -13,6 +14,7 @@ const AVATAR_COLORS = [
 
 function ProfilePage() {
   const { user, updateProfile, updatePassword } = useAuth()
+  const { refreshItems } = useItems()
   const [fullName, setFullName] = useState(user.user_metadata?.full_name || '')
   const [bio, setBio] = useState(user.user_metadata?.profile_bio || '')
   const [location, setLocation] = useState(user.user_metadata?.profile_location || '')
@@ -33,9 +35,13 @@ function ProfilePage() {
     setNotice('')
     try {
       await updateProfile({ fullName, bio, location, avatarColor })
+      await refreshItems()
       setNotice('Profile saved. Your display name will appear on new reports and conversations.')
     } catch (saveError) {
-      setError(saveError.message || 'Unable to save your profile.')
+      const message = saveError?.code === '42501' || saveError?.message?.toLowerCase().includes('permission')
+        ? 'Your profile was updated, but existing conversation names could not be synchronized. Run supabase/profile_name_sync.sql in the Supabase SQL Editor, then save again.'
+        : saveError.message || 'Unable to save your profile.'
+      setError(message)
     } finally {
       setSaving(false)
     }

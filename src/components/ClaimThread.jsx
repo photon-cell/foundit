@@ -26,7 +26,7 @@ function ClaimThread({ claim, user, onStatusUpdated }) {
     else setLoading(true)
     setError('')
     try {
-      setMessages(await fetchClaimMessages(claim.id))
+      setMessages(await fetchClaimMessages(claim.id, user))
     } catch (loadError) {
       const errorMessage = loadError.message || 'Unable to load this conversation.'
       setError(errorMessage)
@@ -35,11 +35,11 @@ function ClaimThread({ claim, user, onStatusUpdated }) {
       setLoading(false)
       setRefreshing(false)
     }
-  }, [claim.id, toast])
+  }, [claim.id, toast, user])
 
   useEffect(() => {
     let active = true
-    fetchClaimMessages(claim.id)
+    fetchClaimMessages(claim.id, user)
       .then((nextMessages) => {
         if (active) setMessages(nextMessages)
       })
@@ -54,7 +54,7 @@ function ClaimThread({ claim, user, onStatusUpdated }) {
         if (active) setLoading(false)
       })
     return () => { active = false }
-  }, [claim.id, toast])
+  }, [claim.id, toast, user])
 
   async function handleSend(event) {
     event.preventDefault()

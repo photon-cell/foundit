@@ -39,7 +39,7 @@ function initialsFor(name) {
     .toUpperCase() || 'CM'
 }
 
-function mapClaim(row, userId) {
+function mapClaim(row, userId, currentUser) {
   const item = row.item
   const isIncoming = row.owner_id === userId
   const counterpartyName = isIncoming ? row.claimant_name : item?.reporter_name || 'Report owner'
@@ -49,8 +49,8 @@ function mapClaim(row, userId) {
     itemId: row.item_id,
     claimantId: row.claimant_id,
     ownerId: row.owner_id,
-    claimantName: row.claimant_name,
-    claimantInitials: row.claimant_initials,
+    claimantName: row.claimant_id === userId ? currentUser?.user_metadata?.full_name || row.claimant_name : row.claimant_name,
+    claimantInitials: row.claimant_id === userId ? initialsFor(currentUser?.user_metadata?.full_name || row.claimant_initials) : row.claimant_initials,
     status: row.status,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -112,7 +112,7 @@ export async function createClaim({ item, message, user }) {
   return { id: claim.id, status: claim.status, createdAt: claim.created_at }
 }
 
-export async function fetchClaimsForUser(userId) {
+export async function fetchClaimsForUser(userId, currentUser) {
   if (!userId) throw new Error('Sign in to view claims.')
   const [incomingResult, sentResult] = await Promise.all([
     supabase.from('claims').select(CLAIM_ITEM_SELECT).eq('owner_id', userId).order('created_at', { ascending: false }),
@@ -121,7 +121,7 @@ export async function fetchClaimsForUser(userId) {
   if (incomingResult.error) throw incomingResult.error
   if (sentResult.error) throw sentResult.error
   return [...incomingResult.data, ...sentResult.data]
-    .map((claim) => mapClaim(claim, userId))
+    .map((claim) => mapClaim(claim, userId, currentUser))
     .sort((first, second) => new Date(second.createdAt) - new Date(first.createdAt))
 }
 
@@ -150,7 +150,7 @@ export async function updateClaimStatus(claimId, status) {
   return { id: data.id, status: data.status, updatedAt: data.updated_at }
 }
 
-export async function fetchClaimMessages(claimId) {
+export async function fetchClaimMessages(claimId, currentUser) {
   const { data, error } = await supabase
     .from('claim_messages')
     .select('id, sender_id, sender_name, body, created_at')
@@ -160,7 +160,7 @@ export async function fetchClaimMessages(claimId) {
   return data.map((message) => ({
     id: message.id,
     senderId: message.sender_id,
-    senderName: message.sender_name,
+    senderName: message.sender_id === currentUser?.id ? displayName(currentUser) : message.sender_name,
     body: message.body,
     createdAt: message.created_at,
   }))
@@ -169,16 +169,7 @@ export async function fetchClaimMessages(claimId) {
 export async function sendClaimMessage({ claimId, body: message, user }) {
   requireUser(user)
   const body = validateMessage(message)
-  const { data: claim, error: claimError } = await supabase
-    .from('claims')
-    .select('claimant_id, claimant_name, item:items(reporter_name)')
-    .eq('id', claimId)
-    .single()
-  if (claimError) throw claimError
-
-  const senderName = user.id === claim.claimant_id
-    ? claim.claimant_name
-    : claim.item?.reporter_name || 'Report owner'
+  const senderName = displayName(user)
   const { error } = await supabase
     .from('claim_messages')
     .insert({
@@ -188,4 +179,27 @@ export async function sendClaimMessage({ claimId, body: message, user }) {
       body,
     })
   if (error) throw error
+}
+
+export async function fetchClaimNotificationContext(claimId) {
+  const { data, error } = await supabase
+    .from('claims')
+    .select('id, item:items(title)')
+    .eq('id', claimId)
+    .maybeSingle()
+  if (error) throw error
+  return data ? { itemTitle: data.item?.title || 'your report' } : null
+}
+
+export async function updateProfileDisplayName(user, name) {
+  requireUser(user)
+  const cleanName = name.trim()
+  const initials = initialsFor(cleanName)
+  const updates = await Promise.all([
+    supabase.from('items').update({ reporter_name: cleanName, reporter_initials: initials }).eq('user_id', user.id),
+    supabase.from('claims').update({ claimant_name: cleanName, claimant_initials: initials }).eq('claimant_id', user.id),
+    supabase.from('claim_messages').update({ sender_name: cleanName }).eq('sender_id', user.id),
+  ])
+  const failure = updates.find((result) => result.error)
+  if (failure) throw failure.error
 }
