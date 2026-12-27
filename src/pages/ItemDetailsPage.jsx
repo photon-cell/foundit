@@ -15,11 +15,11 @@ function ItemDetailsPage() {
   const { items, loading, error, refreshItems } = useItems()
   const item = items.find((entry) => entry.id === itemId)
   const isOwned = Boolean(user && item && user.id === item.userId)
+  const [claimRefreshKey, setClaimRefreshKey] = useState(0)
   const claimKey = item && user ? `${item.id}:${user.id}:${claimRefreshKey}` : ''
   const [claimLookup, setClaimLookup] = useState(null)
   const [claimMessage, setClaimMessage] = useState('')
   const [claimSubmitting, setClaimSubmitting] = useState(false)
-  const [claimRefreshKey, setClaimRefreshKey] = useState(0)
   const currentClaimLookup = claimLookup?.key === claimKey ? claimLookup : null
   const claim = currentClaimLookup?.claim || null
   const claimError = currentClaimLookup?.error || ''
