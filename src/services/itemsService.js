@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabaseClient.js'
+import { compressImage } from '../utils/imageCompression.js'
 
 const IMAGE_BUCKET = 'item-images'
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024
@@ -49,12 +50,13 @@ function validateImage(file) {
 
 async function uploadImage(file, user) {
   validateImage(file)
+  const uploadFile = await compressImage(file)
   const uniqueId = globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`
-  const filename = `${uniqueId}.${IMAGE_EXTENSIONS[file.type]}`
+  const filename = `${uniqueId}.${IMAGE_EXTENSIONS[uploadFile.type]}`
   const path = `${user.id}/${filename}`
-  const { error } = await supabase.storage.from(IMAGE_BUCKET).upload(path, file, {
+  const { error } = await supabase.storage.from(IMAGE_BUCKET).upload(path, uploadFile, {
     cacheControl: '3600',
-    contentType: file.type,
+    contentType: uploadFile.type,
     upsert: false,
   })
   if (error) throw error

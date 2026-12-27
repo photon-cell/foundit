@@ -3,6 +3,17 @@ import { supabase } from '../lib/supabaseClient.js'
 const CLAIM_ITEM_SELECT = 'id, item_id, claimant_id, owner_id, claimant_name, claimant_initials, status, created_at, updated_at, item:items(id, title, status, location, image_url, is_resolved, reporter_name)'
 const MAX_MESSAGE_LENGTH = 1000
 
+export async function fetchPendingIncomingCount(userId) {
+  if (!userId) throw new Error('Sign in to view pending claims.')
+  const { count, error } = await supabase
+    .from('claims')
+    .select('id', { count: 'exact', head: true })
+    .eq('owner_id', userId)
+    .eq('status', 'pending')
+  if (error) throw error
+  return count ?? 0
+}
+
 function requireUser(user) {
   if (!user?.id) throw new Error('Sign in to contact the report owner.')
 }

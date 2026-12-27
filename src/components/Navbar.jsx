@@ -1,11 +1,14 @@
 import { ArrowRight, Menu, X } from 'lucide-react'
-import { useState } from 'react'
-import { Link, NavLink } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, NavLink, useLocation } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth.js'
+import { fetchPendingIncomingCount } from '../services/claimsService.js'
 
 function Navbar({ menuOpen, onMenuChange, onNavigate }) {
   const { user, loading, signOut } = useAuth()
+  const location = useLocation()
   const [signOutError, setSignOutError] = useState('')
+  const [pendingClaims, setPendingClaims] = useState({ userId: '', count: 0 })
   const displayName = user?.user_metadata?.full_name || user?.email || ''
   const initials = displayName
     .split(/[\s@.]+/)
@@ -14,6 +17,20 @@ function Navbar({ menuOpen, onMenuChange, onNavigate }) {
     .map((part) => part[0])
     .join('')
     .toUpperCase()
+
+  useEffect(() => {
+    if (!user?.id) return undefined
+    let active = true
+    fetchPendingIncomingCount(user.id)
+      .then((count) => {
+        if (active) setPendingClaims({ userId: user.id, count })
+      })
+      .catch((error) => {
+        console.error('Unable to load pending claim count.', error)
+        if (active) setPendingClaims({ userId: user.id, count: 0 })
+      })
+    return () => { active = false }
+  }, [user?.id, location.pathname, location.search])
 
   async function handleSignOut() {
     setSignOutError('')
@@ -28,7 +45,7 @@ function Navbar({ menuOpen, onMenuChange, onNavigate }) {
   const navLinks = [
     { to: '/browse', label: 'Browse items' },
     { to: '/report', label: 'Report an item' },
-    { to: '/dashboard', label: 'My dashboard' },
+    { to: '/dashboard', label: 'My dashboard', pendingCount: user?.id === pendingClaims.userId ? pendingClaims.count : 0 },
   ]
 
   return (
@@ -52,7 +69,7 @@ function Navbar({ menuOpen, onMenuChange, onNavigate }) {
         </button>
         <nav className={`primary-nav${menuOpen ? ' is-open' : ''}`} aria-label="Main navigation">
           <div className="nav-links">
-            {navLinks.map(({ to, label }) => (
+            {navLinks.map(({ to, label, pendingCount }) => (
               <NavLink
                 key={to}
                 to={to}
@@ -60,6 +77,9 @@ function Navbar({ menuOpen, onMenuChange, onNavigate }) {
                 className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}
               >
                 {label}
+                {to === '/dashboard' && user && pendingCount > 0 && (
+                  <span aria-label={`${pendingCount} pending ${pendingCount === 1 ? 'claim' : 'claims'}`} className="nav-pending-badge" role="status">{pendingCount}</span>
+                )}
               </NavLink>
             ))}
           </div>

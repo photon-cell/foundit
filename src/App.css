@@ -12,6 +12,7 @@
 .primary-nav { gap: 35px; }
 .nav-links { gap: 30px; }
 .nav-link { color: #9ca9bc; font-size: 13px; font-weight: 500; transition: color .2s; }
+.nav-pending-badge { display: inline-grid; min-width: 17px; height: 17px; place-items: center; padding: 0 5px; margin-left: 7px; border: 1px solid rgba(250, 204, 21, .22); border-radius: 999px; background: rgba(250, 204, 21, .1); color: #f4d37a; font-size: 8px; font-weight: 700; line-height: 1; vertical-align: middle; }
 .nav-link:hover, .nav-link.active { color: white; }
 .nav-link.active { position: relative; }
 .nav-link.active::after { position: absolute; content: ""; height: 2px; width: 16px; bottom: -10px; left: calc(50% - 8px); background: #a78bfa; border-radius: 3px; }
@@ -47,6 +48,9 @@
 .footer-bottom > span:last-child { display: flex; align-items: center; gap: 5px; }
 .footer-bottom svg { color: #c084fc; }
 .page-transition:focus { outline: none; }
+.route-loading { display: flex; min-height: 65vh; align-items: center; justify-content: center; gap: 11px; color: #9ba8bb; font-size: 11px; }
+.route-loading-spinner { width: 18px; height: 18px; border: 2px solid rgba(167, 139, 250, .2); border-top-color: #b9a5ff; border-radius: 50%; animation: route-spin .75s linear infinite; }
+@keyframes route-spin { to { transform: rotate(360deg); } }
 .eyebrow { color: #a78bfa; font-size: 10px; font-weight: 720; text-transform: uppercase; letter-spacing: 1.55px; }
 .live-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #5ee2ab; box-shadow: 0 0 0 4px rgba(94, 226, 171, .09); vertical-align: middle; }
 .text-link { display: inline-flex; align-items: center; gap: 9px; color: #c4b5fd; font-size: 12px; font-weight: 650; transition: gap .18s, color .18s; }

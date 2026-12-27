@@ -1,16 +1,27 @@
+import { lazy, Suspense } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import AppShell from './components/AppShell.jsx'
 import ProtectedRoute from './components/ProtectedRoute.jsx'
 import { AuthProvider } from './context/AuthContext.jsx'
 import { ItemsProvider } from './context/ItemsContext.jsx'
 import { ToastProvider } from './context/ToastContext.jsx'
-import AuthPage from './pages/AuthPage.jsx'
-import BrowsePage from './pages/BrowsePage.jsx'
-import DashboardPage from './pages/DashboardPage.jsx'
-import HomePage from './pages/HomePage.jsx'
-import ItemDetailsPage from './pages/ItemDetailsPage.jsx'
-import NotFoundPage from './pages/NotFoundPage.jsx'
-import ReportPage from './pages/ReportPage.jsx'
+
+const AuthPage = lazy(() => import('./pages/AuthPage.jsx'))
+const BrowsePage = lazy(() => import('./pages/BrowsePage.jsx'))
+const DashboardPage = lazy(() => import('./pages/DashboardPage.jsx'))
+const HomePage = lazy(() => import('./pages/HomePage.jsx'))
+const ItemDetailsPage = lazy(() => import('./pages/ItemDetailsPage.jsx'))
+const NotFoundPage = lazy(() => import('./pages/NotFoundPage.jsx'))
+const ReportPage = lazy(() => import('./pages/ReportPage.jsx'))
+
+function RouteLoading() {
+  return (
+    <section className="route-loading" role="status">
+      <span className="route-loading-spinner" aria-hidden="true" />
+      <span>Loading page…</span>
+    </section>
+  )
+}
 
 function App() {
   return (
@@ -19,15 +30,17 @@ function App() {
         <ItemsProvider>
           <BrowserRouter>
             <AppShell>
-              <Routes>
-                <Route path="/" element={<HomePage />} />
-                <Route path="/browse" element={<BrowsePage />} />
-                <Route path="/item/:itemId" element={<ItemDetailsPage />} />
-                <Route path="/auth" element={<AuthPage />} />
-                <Route path="/report" element={<ProtectedRoute><ReportPage /></ProtectedRoute>} />
-                <Route path="/dashboard" element={<ProtectedRoute><DashboardPage /></ProtectedRoute>} />
-                <Route path="*" element={<NotFoundPage />} />
-              </Routes>
+              <Suspense fallback={<RouteLoading />}>
+                <Routes>
+                  <Route path="/" element={<HomePage />} />
+                  <Route path="/browse" element={<BrowsePage />} />
+                  <Route path="/item/:itemId" element={<ItemDetailsPage />} />
+                  <Route path="/auth" element={<AuthPage />} />
+                  <Route path="/report" element={<ProtectedRoute><ReportPage /></ProtectedRoute>} />
+                  <Route path="/dashboard" element={<ProtectedRoute><DashboardPage /></ProtectedRoute>} />
+                  <Route path="*" element={<NotFoundPage />} />
+                </Routes>
+              </Suspense>
             </AppShell>
           </BrowserRouter>
         </ItemsProvider>
