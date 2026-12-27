@@ -1,17 +1,62 @@
-import { ArrowLeft, ArrowRight, CalendarDays, Check, Heart, MapPin, MessageCircle, ShieldCheck } from 'lucide-react'
-import { useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { ArrowLeft, ArrowRight, CalendarDays, Heart, MapPin, MessageCircle, ShieldCheck } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import ItemCard from '../components/ItemCard.jsx'
 import StatusBadge from '../components/StatusBadge.jsx'
+import { useAuth } from '../hooks/useAuth.js'
 import { useItems } from '../hooks/useItems.js'
+import { createClaim, fetchClaimForItemAndUser } from '../services/claimsService.js'
 import { formatDate } from '../utils/format.js'
 
 function ItemDetailsPage() {
   const { itemId } = useParams()
-  const { items, myItems, loading, error, refreshItems } = useItems()
+  const location = useLocation()
+  const { user } = useAuth()
+  const { items, loading, error, refreshItems } = useItems()
   const item = items.find((entry) => entry.id === itemId)
-  const [contactOpen, setContactOpen] = useState(false)
-  const isOwned = myItems.some((entry) => entry.id === itemId)
+  const isOwned = Boolean(user && item && user.id === item.userId)
+  const claimKey = item && user ? `${item.id}:${user.id}:${claimRefreshKey}` : ''
+  const [claimLookup, setClaimLookup] = useState(null)
+  const [claimMessage, setClaimMessage] = useState('')
+  const [claimSubmitting, setClaimSubmitting] = useState(false)
+  const [claimRefreshKey, setClaimRefreshKey] = useState(0)
+  const currentClaimLookup = claimLookup?.key === claimKey ? claimLookup : null
+  const claim = currentClaimLookup?.claim || null
+  const claimError = currentClaimLookup?.error || ''
+  const claimLoading = Boolean(user && item && !isOwned && !currentClaimLookup)
+
+  useEffect(() => {
+    let active = true
+    if (!user || !item || isOwned) return () => { active = false }
+    fetchClaimForItemAndUser(item.id, user.id)
+      .then((existingClaim) => {
+        if (active) setClaimLookup({ key: claimKey, claim: existingClaim, error: '' })
+      })
+      .catch((lookupError) => {
+        if (!active) return
+        const message = lookupError?.message || 'Unable to check for an existing claim.'
+        if (lookupError?.code === '42P01' || lookupError?.code === 'PGRST205' || message.toLowerCase().includes('claims')) {
+          setClaimLookup({ key: claimKey, claim: null, error: `Claims are not set up yet. Run supabase/claims_schema.sql in your Supabase SQL Editor. (${message})` })
+        } else {
+          setClaimLookup({ key: claimKey, claim: null, error: message })
+        }
+      })
+    return () => { active = false }
+  }, [user, item, isOwned, claimKey, claimRefreshKey])
+
+  async function handleClaimSubmit(event) {
+    event.preventDefault()
+    setClaimSubmitting(true)
+    try {
+      const createdClaim = await createClaim({ item, message: claimMessage, user })
+      setClaimLookup({ key: claimKey, claim: createdClaim, error: '' })
+      setClaimMessage('')
+    } catch (submitError) {
+      setClaimLookup({ key: claimKey, claim: null, error: submitError?.message || 'Unable to submit your claim. Please try again.' })
+    } finally {
+      setClaimSubmitting(false)
+    }
+  }
 
   if (loading) {
     return <section className="container not-found-state" role="status"><p>Loading this report…</p></section>
@@ -72,13 +117,42 @@ function ItemDetailsPage() {
               <span className="reporter-copy"><small>Shared by</small><strong>{item.reporter}</strong></span>
               <span className="reporter-date">{item.timeAgo}</span>
             </div>
-            {contactOpen && (
-              <div className="contact-note" role="status">
-                <Check size={17} /><p><strong>Thanks for looking out.</strong> Direct messaging isn’t part of this local demo. Please don’t share personal details publicly.</p>
-              </div>
-            )}
+            <section className="contact-claim-box" aria-label="Contact the report owner">
+              {isOwned ? (
+                <div className="contact-note">
+                  <ShieldCheck size={17} /><p><strong>This is your report.</strong> Review messages and manage claims from your Dashboard.</p>
+                  <Link className="text-link" to="/dashboard?tab=incoming">Manage claims in Dashboard <ArrowRight size={15} /></Link>
+                </div>
+              ) : !user ? (
+                <div className="contact-note">
+                  <MessageCircle size={17} /><p><strong>Have information about this item?</strong> Sign in to safely contact the reporter.</p>
+                  <Link className="text-link" to="/auth" state={{ from: location }}>Sign in to contact reporter <ArrowRight size={15} /></Link>
+                </div>
+              ) : claim ? (
+                <div className="contact-note">
+                  <MessageCircle size={17} /><div><p><strong>You’ve contacted the reporter.</strong></p><span className={`claim-status claim-status-${claim.status}`}>{claim.status}</span></div>
+                  <Link className="text-link" to={`/dashboard?tab=sent&claim=${encodeURIComponent(claim.id)}`}>View thread in Dashboard <ArrowRight size={15} /></Link>
+                </div>
+              ) : (
+                <form className="claim-form" onSubmit={handleClaimSubmit}>
+                  <div className="claim-form-heading"><MessageCircle size={17} /><div><strong>{item.status === 'found' ? 'Think this item is yours?' : 'Have a lead about this item?'}</strong><p>Share identifying details privately with the reporter.</p></div></div>
+                  {claimError && <p className="claim-error" role="alert">{claimError}</p>}
+                  {claimLoading ? <p className="claim-loading" role="status">Checking your claims…</p> : (
+                    <>
+                      <label className="form-field">
+                        <span>Message the reporter</span>
+                        <textarea maxLength={1000} onChange={(event) => setClaimMessage(event.target.value)} placeholder="Include details only the owner or someone with useful information would know." required rows="3" value={claimMessage} />
+                        <small>{claimMessage.length}/1,000 characters</small>
+                      </label>
+                      {item.isResolved && <p className="claim-loading">This report has been resolved, so new claims are closed.</p>}
+                      <button className="button button-primary" disabled={item.isResolved || claimSubmitting || claimLoading} type="submit"><MessageCircle size={16} />{claimSubmitting ? 'Sending…' : 'Send claim'}</button>
+                    </>
+                  )}
+                  {claimError && !claimLoading && <button className="claim-retry" onClick={() => setClaimRefreshKey((key) => key + 1)} type="button">Check again</button>}
+                </form>
+              )}
+            </section>
             <div className="detail-actions">
-              <button aria-expanded={contactOpen} className="button button-primary" onClick={() => setContactOpen((open) => !open)} type="button"><MessageCircle size={17} />{contactOpen ? 'Hide note' : item.status === 'found' ? 'I think it’s mine' : 'I may have seen this'}</button>
               <Link className="button button-outline" to="/report"><Heart size={17} /> Report a match</Link>
             </div>
             <p className="safety-note"><ShieldCheck size={15} /> Meet in a public place and keep personal details private.</p>

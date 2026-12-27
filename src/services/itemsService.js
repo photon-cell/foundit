@@ -74,7 +74,7 @@ async function removeImage(path) {
 }
 
 function reporterDetails(user) {
-  const name = user.user_metadata?.full_name?.trim() || user.email?.split('@')[0] || 'Community member'
+  const name = user.user_metadata?.full_name?.trim() || 'Community member'
   const initials = name
     .split(/\s+/)
     .slice(0, 2)
