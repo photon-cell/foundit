@@ -10,7 +10,22 @@ import {
 } from '../services/itemsService.js'
 
 function getErrorMessage(error) {
-  return error?.message || 'Something went wrong while loading reports.'
+  const message = error?.message || 'Something went wrong while loading reports.'
+  const normalizedMessage = message.toLowerCase()
+  if (
+    error?.code === '42P01' ||
+    error?.code === 'PGRST205' ||
+    normalizedMessage.includes('public.items') && normalizedMessage.includes('schema cache')
+  ) {
+    return `The Supabase items table is unavailable. Run supabase/schema.sql in your project's SQL Editor. (${message})`
+  }
+  if (normalizedMessage.includes('row-level security') || error?.code === '42501') {
+    return `Supabase denied this change. Confirm you are signed in and that the items RLS policies from supabase/schema.sql are installed. (${message})`
+  }
+  if (normalizedMessage.includes('bucket not found') || normalizedMessage.includes('item-images')) {
+    return `The item-images storage bucket is unavailable or its policy rejected the upload. Run supabase/schema.sql and check the bucket policies. (${message})`
+  }
+  return message
 }
 
 export function ItemsProvider({ children }) {

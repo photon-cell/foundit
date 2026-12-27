@@ -18,6 +18,7 @@ function ReportForm({ editId }) {
   const canEdit = editItem && myItems.some((item) => item.id === editId)
   const [status, setStatus] = useState(editItem?.status || 'lost')
   const [imageError, setImageError] = useState('')
+  const [submitError, setSubmitError] = useState('')
   const [submitted, setSubmitted] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [submittedId, setSubmittedId] = useState('')
@@ -54,7 +55,14 @@ function ReportForm({ editId }) {
   async function handleSubmit(event) {
     event.preventDefault()
     const form = event.currentTarget
-    if (!form.reportValidity()) return
+    if (!form.checkValidity()) {
+      const firstInvalidField = form.querySelector(':invalid')
+      const fieldLabel = firstInvalidField?.closest('label')?.querySelector('span')?.textContent?.replace('*', '').trim()
+      setSubmitError(fieldLabel ? `Please complete the ${fieldLabel} field before publishing.` : 'Please complete all required fields before publishing.')
+      firstInvalidField?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      firstInvalidField?.focus({ preventScroll: true })
+      return
+    }
 
     const formData = new FormData(form)
     const reportData = {
@@ -69,10 +77,17 @@ function ReportForm({ editId }) {
     }
 
     setSubmitting(true)
-    const result = editItem
-      ? await updateItem(editItem.id, reportData, imageFile, imageRemoved)
-      : await addItem(reportData, imageFile)
-    setSubmitting(false)
+    setSubmitError('')
+    let result
+    try {
+      result = editItem
+        ? await updateItem(editItem.id, reportData, imageFile, imageRemoved)
+        : await addItem(reportData, imageFile)
+    } catch (submitError) {
+      setSubmitError(submitError?.message || 'Unable to save this report. Please try again.')
+    } finally {
+      setSubmitting(false)
+    }
     if (!result) return
     setSubmittedId(editItem ? editItem.id : result)
     setSubmitted(true)
@@ -182,12 +197,12 @@ function ReportForm({ editId }) {
               {previewUrl && <button className="remove-image-button" onClick={() => { setPreviewUrl(''); setImageFile(null); setImageRemoved(true); document.getElementById('item-image').value = '' }} type="button">Remove photo</button>}
               {imageError && <p className="field-error" role="alert">{imageError}</p>}
             </section>
-            {error && <div className="data-message data-error" role="alert"><span>{error}</span><button className="button button-outline" onClick={refreshItems} type="button">Reload reports</button></div>}
+            {(error || submitError) && <div className="data-message data-error" role="alert"><span>{submitError || error}</span>{error && <button className="button button-outline" onClick={refreshItems} type="button">Reload reports</button>}</div>}
             <div className="form-submit-row"><button className="button button-primary report-submit" disabled={submitting} type="submit">{submitting ? 'Saving…' : editItem ? 'Save changes' : 'Publish report'} <ArrowRight size={17} /></button><span><ShieldCheck size={15} /> Shared with the FoundIt community.</span></div>
           </div>
           <aside className="report-aside">
             <div className="report-aside-card">
-              <span className="aside-icon"><ShieldCheck size={20} /></span><h3>Your details are yours.</h3><p>We never ask for payment. Reports are saved only in this browser and are not shared.</p>
+              <span className="aside-icon"><ShieldCheck size={20} /></span><h3>Your details are yours.</h3><p>Reports are published on the community board. Avoid including private identifying details.</p>
               <div className="aside-divider" /><strong>Before you post</strong><ul><li><Check size={14} /> Leave out private details</li><li><Check size={14} /> Describe a unique feature</li><li><Check size={14} /> Keep proof of ownership private</li></ul>
             </div>
             <Link className="aside-help-link" to="/browse">Rather look first? <span>Browse reports <ArrowRight size={14} /></span></Link>

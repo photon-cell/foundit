@@ -19,6 +19,18 @@ create table if not exists public.items (
   updated_at timestamptz default now() not null
 );
 
+-- Keep existing installations in sync when this script is run again.
+alter table public.items
+  add column if not exists workflow_status text default 'Looking for matches' not null,
+  add column if not exists is_resolved boolean default false not null,
+  add column if not exists brand text default '' not null,
+  add column if not exists image_url text,
+  add column if not exists image_path text,
+  add column if not exists reporter_name text default 'Community member' not null,
+  add column if not exists reporter_initials text default 'CM' not null,
+  add column if not exists created_at timestamptz default now() not null,
+  add column if not exists updated_at timestamptz default now() not null;
+
 create index if not exists items_created_at_idx on public.items (created_at desc);
 create index if not exists items_user_id_idx on public.items (user_id);
 
