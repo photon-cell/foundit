@@ -4,6 +4,7 @@ import AppShell from './components/AppShell.jsx'
 import ProtectedRoute from './components/ProtectedRoute.jsx'
 import { AuthProvider } from './context/AuthContext.jsx'
 import { ItemsProvider } from './context/ItemsContext.jsx'
+import { NotificationsProvider } from './context/NotificationsContext.jsx'
 import { ToastProvider } from './context/ToastContext.jsx'
 
 const AuthPage = lazy(() => import('./pages/AuthPage.jsx'))
@@ -11,6 +12,7 @@ const BrowsePage = lazy(() => import('./pages/BrowsePage.jsx'))
 const DashboardPage = lazy(() => import('./pages/DashboardPage.jsx'))
 const HomePage = lazy(() => import('./pages/HomePage.jsx'))
 const ItemDetailsPage = lazy(() => import('./pages/ItemDetailsPage.jsx'))
+const MessagesPage = lazy(() => import('./pages/MessagesPage.jsx'))
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage.jsx'))
 const ReportPage = lazy(() => import('./pages/ReportPage.jsx'))
 
@@ -27,23 +29,26 @@ function App() {
   return (
     <ToastProvider>
       <AuthProvider>
-        <ItemsProvider>
-          <BrowserRouter>
-            <AppShell>
-              <Suspense fallback={<RouteLoading />}>
-                <Routes>
-                  <Route path="/" element={<HomePage />} />
-                  <Route path="/browse" element={<BrowsePage />} />
-                  <Route path="/item/:itemId" element={<ItemDetailsPage />} />
-                  <Route path="/auth" element={<AuthPage />} />
-                  <Route path="/report" element={<ProtectedRoute><ReportPage /></ProtectedRoute>} />
-                  <Route path="/dashboard" element={<ProtectedRoute><DashboardPage /></ProtectedRoute>} />
-                  <Route path="*" element={<NotFoundPage />} />
-                </Routes>
-              </Suspense>
-            </AppShell>
-          </BrowserRouter>
-        </ItemsProvider>
+        <NotificationsProvider>
+          <ItemsProvider>
+            <BrowserRouter>
+              <AppShell>
+                <Suspense fallback={<RouteLoading />}>
+                  <Routes>
+                    <Route path="/" element={<HomePage />} />
+                    <Route path="/browse" element={<BrowsePage />} />
+                    <Route path="/item/:itemId" element={<ItemDetailsPage />} />
+                    <Route path="/auth" element={<AuthPage />} />
+                    <Route path="/report" element={<ProtectedRoute><ReportPage /></ProtectedRoute>} />
+                    <Route path="/dashboard" element={<ProtectedRoute><DashboardPage /></ProtectedRoute>} />
+                    <Route path="/messages" element={<ProtectedRoute><MessagesPage /></ProtectedRoute>} />
+                    <Route path="*" element={<NotFoundPage />} />
+                  </Routes>
+                </Suspense>
+              </AppShell>
+            </BrowserRouter>
+          </ItemsProvider>
+        </NotificationsProvider>
       </AuthProvider>
     </ToastProvider>
   )

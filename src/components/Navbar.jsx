@@ -1,12 +1,16 @@
-import { ArrowRight, Menu, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { ArrowRight, Bell, Menu, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth.js'
 import { fetchPendingIncomingCount } from '../services/claimsService.js'
+import { useNotifications } from '../hooks/useNotifications.js'
 
 function Navbar({ menuOpen, onMenuChange, onNavigate }) {
   const { user, loading, signOut } = useAuth()
   const location = useLocation()
+  const { notifications, markAllRead } = useNotifications()
+  const [notificationsOpen, setNotificationsOpen] = useState(false)
+  const notificationRef = useRef(null)
   const [signOutError, setSignOutError] = useState('')
   const [pendingClaims, setPendingClaims] = useState({ userId: '', count: 0 })
   const displayName = user?.user_metadata?.full_name || user?.email || ''
@@ -32,6 +36,14 @@ function Navbar({ menuOpen, onMenuChange, onNavigate }) {
     return () => { active = false }
   }, [user?.id, location.pathname, location.search])
 
+  useEffect(() => {
+    function closeOnOutside(event) {
+      if (!notificationRef.current?.contains(event.target)) setNotificationsOpen(false)
+    }
+    document.addEventListener('pointerdown', closeOnOutside)
+    return () => document.removeEventListener('pointerdown', closeOnOutside)
+  }, [])
+
   async function handleSignOut() {
     setSignOutError('')
     try {
@@ -45,7 +57,8 @@ function Navbar({ menuOpen, onMenuChange, onNavigate }) {
   const navLinks = [
     { to: '/browse', label: 'Browse items' },
     { to: '/report', label: 'Report an item' },
-    { to: '/dashboard', label: 'My dashboard', pendingCount: user?.id === pendingClaims.userId ? pendingClaims.count : 0 },
+    ...(user ? [{ to: '/messages', label: 'Messages', pendingCount: user.id === pendingClaims.userId ? pendingClaims.count : 0 }] : []),
+    { to: '/dashboard', label: 'My dashboard' },
   ]
 
   return (
@@ -83,6 +96,10 @@ function Navbar({ menuOpen, onMenuChange, onNavigate }) {
               </NavLink>
             ))}
           </div>
+          {user && <div className="notification-control" ref={notificationRef}>
+            <button className="notification-bell" type="button" aria-label={`Notifications${notifications.some((entry) => !entry.read) ? ', unread' : ''}`} aria-expanded={notificationsOpen} onClick={() => setNotificationsOpen((open) => !open)}><Bell size={17} />{notifications.some((entry) => !entry.read) && <span className="notification-dot" />}</button>
+            {notificationsOpen && <div className="notification-dropdown"><div className="notification-dropdown-heading"><strong>Notifications</strong><button type="button" onClick={markAllRead}>Mark all read</button></div>{notifications.length ? notifications.map((entry) => <Link key={entry.id} to={entry.to} className={`notification-entry${entry.read ? '' : ' unread'}`} onClick={() => { markAllRead(); setNotificationsOpen(false); onNavigate() }}><strong>{entry.title}</strong><span>{entry.detail}</span></Link>) : <p className="notification-empty">You’re all caught up.</p>}</div>}
+          </div>}
           <Link className="button button-small button-primary nav-cta" to="/report" onClick={onNavigate}>
             Post a report <ArrowRight size={15} />
           </Link>

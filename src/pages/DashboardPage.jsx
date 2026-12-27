@@ -1,13 +1,10 @@
 import { ArrowRight, Bell, Check, ChevronRight, CircleHelp, Heart, MapPin, Pencil, Plus, RotateCcw, ShieldCheck, Sparkles, Trash2 } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
-import ClaimThread from '../components/ClaimThread.jsx'
+import { Link } from 'react-router-dom'
 import MatchConfidence from '../components/MatchConfidence.jsx'
 import { DashboardSkeleton } from '../components/Skeletons.jsx'
 import { useAuth } from '../hooks/useAuth.js'
 import { useItems } from '../hooks/useItems.js'
 import { useToast } from '../hooks/useToast.js'
-import { fetchClaimsForUser } from '../services/claimsService.js'
 import { formatDate } from '../utils/format.js'
 import { findPotentialMatches } from '../utils/matching.js'
 
@@ -15,88 +12,11 @@ function DashboardPage() {
   const { user } = useAuth()
   const toast = useToast()
   const { items, myItems, loading, error, refreshItems, deleteItem, toggleResolved } = useItems()
-  const [searchParams, setSearchParams] = useSearchParams()
-  const [claims, setClaims] = useState([])
-  const [claimsLoading, setClaimsLoading] = useState(true)
-  const [claimsError, setClaimsError] = useState('')
   const matches = findPotentialMatches(myItems, items)
   const resolvedCount = myItems.filter((item) => item.isResolved).length
   const fullName = user.user_metadata?.full_name || 'Community member'
   const firstName = fullName.split(/\s+/)[0]
-  const initials = fullName
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0])
-    .join('')
-    .toUpperCase()
-  const activeClaimTab = searchParams.get('tab') === 'sent' ? 'sent' : 'incoming'
-  const selectedClaimId = searchParams.get('claim')
-  const selectedClaim = claims.find((claim) => claim.id === selectedClaimId)
-  const visibleClaims = claims.filter((claim) => activeClaimTab === 'incoming' ? claim.isIncoming : !claim.isIncoming)
-
-  const refreshClaims = useCallback(async () => {
-    setClaimsLoading(true)
-    setClaimsError('')
-    try {
-      setClaims(await fetchClaimsForUser(user.id))
-      return true
-    } catch (fetchError) {
-      const message = fetchError?.message || 'Unable to load claims and messages.'
-      if (fetchError?.code === '42P01' || fetchError?.code === 'PGRST205' || message.toLowerCase().includes('claims')) {
-        setClaimsError(`Claims are not set up yet. Run supabase/claims_schema.sql in your Supabase SQL Editor. (${message})`)
-      } else {
-        setClaimsError(message)
-      }
-      return false
-    } finally {
-      setClaimsLoading(false)
-    }
-  }, [user.id])
-
-  useEffect(() => {
-    let active = true
-    fetchClaimsForUser(user.id)
-      .then((nextClaims) => {
-        if (active) {
-          setClaims(nextClaims)
-          setClaimsError('')
-        }
-      })
-      .catch((fetchError) => {
-        if (!active) return
-        const message = fetchError?.message || 'Unable to load claims and messages.'
-        if (fetchError?.code === '42P01' || fetchError?.code === 'PGRST205' || message.toLowerCase().includes('claims')) {
-          setClaimsError(`Claims are not set up yet. Run supabase/claims_schema.sql in your Supabase SQL Editor. (${message})`)
-        } else {
-          setClaimsError(message)
-        }
-      })
-      .finally(() => {
-        if (active) setClaimsLoading(false)
-      })
-    return () => { active = false }
-  }, [user.id])
-
-  function chooseClaimTab(tab) {
-    const nextParams = new URLSearchParams(searchParams)
-    nextParams.set('tab', tab)
-    nextParams.delete('claim')
-    setSearchParams(nextParams)
-  }
-
-  function openClaim(claim) {
-    const nextParams = new URLSearchParams(searchParams)
-    nextParams.set('tab', claim.isIncoming ? 'incoming' : 'sent')
-    nextParams.set('claim', claim.id)
-    setSearchParams(nextParams)
-  }
-
-  function closeClaim() {
-    const nextParams = new URLSearchParams(searchParams)
-    nextParams.delete('claim')
-    setSearchParams(nextParams)
-  }
-
+  const initials = fullName.split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()
   async function handleDelete(item) {
     if (window.confirm(`Delete the report for “${item.title}”? This cannot be undone.`)) {
       try {
@@ -188,36 +108,7 @@ function DashboardPage() {
               <Link className="dashboard-browse-link" to="/browse">Explore more community reports <ArrowRight size={15} /></Link>
             </section>
 
-            <section className="dashboard-section claims-section">
-              <div className="dashboard-section-heading"><div><span className="eyebrow">Private conversations</span><h2>Claims &amp; Messages <span className="heading-count">{claims.length.toString().padStart(2, '0')}</span></h2></div></div>
-              <div className="claim-tabs" role="tablist" aria-label="Claims inbox">
-                <button aria-selected={activeClaimTab === 'incoming'} className={activeClaimTab === 'incoming' ? 'claim-tab active' : 'claim-tab'} onClick={() => chooseClaimTab('incoming')} role="tab" type="button">Incoming <span>{claims.filter((claim) => claim.isIncoming).length}</span></button>
-                <button aria-selected={activeClaimTab === 'sent'} className={activeClaimTab === 'sent' ? 'claim-tab active' : 'claim-tab'} onClick={() => chooseClaimTab('sent')} role="tab" type="button">Sent <span>{claims.filter((claim) => !claim.isIncoming).length}</span></button>
-              </div>
-              {claimsError && <div className="data-message data-error" role="alert"><span>{claimsError}</span><button className="button button-outline" onClick={refreshClaims} type="button">Try again</button></div>}
-              {claimsLoading ? <p className="claim-loading" role="status">Loading claims…</p> : !claimsError && visibleClaims.length ? (
-                <div className="claims-list">
-                  {visibleClaims.map((claim) => (
-                    <article className="claim-card" key={claim.id}>
-                      <span className="avatar claim-avatar">{claim.counterpartyInitials}</span>
-                      <div className="claim-card-copy">
-                        <div className="item-card-meta"><span className={`mini-state mini-${claim.item?.status || 'lost'}`}>{claim.item?.status || 'Report'}</span><time dateTime={claim.createdAt}>{new Intl.DateTimeFormat('en', { dateStyle: 'medium' }).format(new Date(claim.createdAt))}</time></div>
-                        <h3><Link to={`/item/${encodeURIComponent(claim.itemId)}`}>{claim.item?.title || 'Report'}</Link></h3>
-                        <p>{claim.isIncoming ? 'From' : 'To'} <strong>{claim.counterpartyName}</strong></p>
-                      </div>
-                      <span className={`claim-status claim-status-${claim.status}`}>{claim.status}</span>
-                      <button className="button button-outline claim-open-button" onClick={() => openClaim(claim)} type="button">Open thread <ChevronRight size={14} /></button>
-                    </article>
-                  ))}
-                </div>
-              ) : !claimsError ? (
-                <div className="empty-state claims-empty"><span className="empty-state-icon"><Bell size={20} /></span><h2>No {activeClaimTab} claims</h2><p>{activeClaimTab === 'incoming' ? 'Claims on your reports will appear here.' : 'Claims you submit on community reports will appear here.'}</p></div>
-              ) : null}
-              {selectedClaim && <ClaimThread claim={selectedClaim} key={selectedClaim.id} onStatusUpdated={refreshClaims} user={user} />}
-              {selectedClaimId && !selectedClaim && !claimsLoading && !claimsError && <p className="claim-error" role="status">That claim isn’t available in your inbox.</p>}
-              {selectedClaim && <button className="claim-close-button" onClick={closeClaim} type="button">Close conversation</button>}
-            </section>
-
+            <section className="dashboard-section dashboard-messages-summary"><div><span className="eyebrow">Private conversations</span><h2>Messages</h2><p>Review incoming claims and continue conversations with report owners.</p></div><Link className="button button-outline" to="/messages">Open messages <ArrowRight size={15} /></Link></section>
             <section className="dashboard-section match-section">
               <div className="dashboard-section-heading"><div><span className="eyebrow">A little something caught our eye</span><h2>Potential matches</h2></div>{matches.length > 0 && <span className="match-badge"><Sparkles size={13} /> {matches.length} {matches.length === 1 ? 'match' : 'matches'}</span>}</div>
               {matches.length ? (
