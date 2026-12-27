@@ -13,7 +13,10 @@ export default defineConfig({
       output: {
         codeSplitting: {
           minSize: 20000,
-          groups: [{ name: 'vendor', test: /node_modules/ }],
+          groups: [
+            { name: 'leaflet', test: /node_modules[\\/]+leaflet[\\/]/ },
+            { name: 'vendor', test: /node_modules/ },
+          ],
         },
       },
     },

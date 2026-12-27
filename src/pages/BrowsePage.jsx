@@ -1,11 +1,13 @@
-import { Search, SlidersHorizontal, Sparkles, X } from 'lucide-react'
-import { useMemo } from 'react'
+import { Grid2X2, Map as MapIcon, Search, SlidersHorizontal, Sparkles, X } from 'lucide-react'
+import { lazy, Suspense, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import ItemCard from '../components/ItemCard.jsx'
 import { ItemGridSkeleton } from '../components/Skeletons.jsx'
 import { categories } from '../data/items.js'
 import { useItems } from '../hooks/useItems.js'
 import { filterItems } from '../utils/format.js'
+
+const LocationMap = lazy(() => import('../components/LocationMap.jsx'))
 
 const statuses = [
   ['all', 'All'],
@@ -34,8 +36,16 @@ function getItemTimestamp(item) {
   return Number.isNaN(timestamp) ? 0 : timestamp
 }
 
+function hasMapCoordinates(item) {
+  return item.latitude != null &&
+    item.longitude != null &&
+    Number.isFinite(Number(item.latitude)) &&
+    Number.isFinite(Number(item.longitude))
+}
+
 function BrowsePage() {
   const [searchParams, setSearchParams] = useSearchParams()
+  const [viewMode, setViewMode] = useState('grid')
   const { items, loading, error, refreshItems } = useItems()
   const query = searchParams.get('q') || ''
   const statusValue = searchParams.get('status')
@@ -60,6 +70,8 @@ function BrowsePage() {
     })
   }, [items, query, status, category, hideResolved, sort])
 
+  const pinnedItems = useMemo(() => filteredItems.filter(hasMapCoordinates), [filteredItems])
+  const unpinnedCount = filteredItems.length - pinnedItems.length
   const hasActiveFilters = Boolean(
     query.trim() || status !== 'all' || category !== 'all' || hideResolved || sort !== 'newest',
   )
@@ -161,16 +173,42 @@ function BrowsePage() {
           <span aria-live="polite">
             Showing <strong>{filteredItems.length} of {items.length} {items.length === 1 ? 'report' : 'reports'}</strong>
           </span>
-          {hasActiveFilters && (
-            <button className="browse-clear-filters" onClick={resetFilters} type="button">Clear all filters</button>
-          )}
+          <div className="browse-results-actions">
+            <div aria-label="Results view" className="browse-view-toggle" role="group">
+              <button aria-pressed={viewMode === 'grid'} className={viewMode === 'grid' ? 'selected' : ''} onClick={() => setViewMode('grid')} type="button"><Grid2X2 size={14} /> Grid</button>
+              <button aria-pressed={viewMode === 'map'} className={viewMode === 'map' ? 'selected' : ''} onClick={() => setViewMode('map')} type="button"><MapIcon size={14} /> Map</button>
+            </div>
+            {hasActiveFilters && (
+              <button className="browse-clear-filters" onClick={resetFilters} type="button">Clear all filters</button>
+            )}
+          </div>
         </div>
         {loading ? (
           <ItemGridSkeleton className="browse-grid" />
         ) : error ? (
           <div className="data-message data-error" role="alert"><span>{error}</span><button className="button button-outline" onClick={refreshItems} type="button">Try again</button></div>
         ) : filteredItems.length > 0 ? (
-          <div className="item-grid browse-grid">{filteredItems.map((item) => <ItemCard item={item} key={item.id} />)}</div>
+          viewMode === 'map' ? (
+            <div className="browse-map-view">
+              {pinnedItems.length > 0 ? (
+                <Suspense fallback={<div className="location-map-loading browse-map-loading" role="status">Loading map…</div>}>
+                  <LocationMap items={pinnedItems} />
+                </Suspense>
+              ) : (
+                <div className="empty-state browse-map-empty">
+                  <span className="empty-state-icon"><MapIcon size={24} /></span>
+                  <h2>No map pins in these results</h2>
+                  <p>Switch to Grid to see all matching reports, or check back when reports include a location pin.</p>
+                  <button className="button button-outline" onClick={() => setViewMode('grid')} type="button">Show grid</button>
+                </div>
+              )}
+              {unpinnedCount > 0 && pinnedItems.length > 0 && (
+                <p className="unpinned-map-note">{unpinnedCount} {unpinnedCount === 1 ? 'report has' : 'reports have'} no map pin and {unpinnedCount === 1 ? 'is' : 'are'} not shown.</p>
+              )}
+            </div>
+          ) : (
+            <div className="item-grid browse-grid">{filteredItems.map((item) => <ItemCard item={item} key={item.id} />)}</div>
+          )
         ) : (
           <div className="empty-state">
             <span className="empty-state-icon"><SlidersHorizontal size={24} /></span>

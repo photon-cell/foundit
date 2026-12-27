@@ -1,9 +1,11 @@
 import { ArrowLeft, ArrowRight, CalendarDays, Check, ImagePlus, MapPin, ShieldCheck, Upload, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useToast } from '../hooks/useToast.js'
 import { categories } from '../data/items.js'
 import { useItems } from '../hooks/useItems.js'
+
+const LocationMap = lazy(() => import('../components/LocationMap.jsx'))
 
 function getLocalDateValue() {
   const now = new Date()
@@ -28,6 +30,13 @@ function ReportForm({ editId }) {
   const [imageFile, setImageFile] = useState(null)
   const [imageRemoved, setImageRemoved] = useState(false)
   const [formKey, setFormKey] = useState(0)
+  const [coordinates, setCoordinates] = useState({
+    latitude: editItem?.latitude ?? null,
+    longitude: editItem?.longitude ?? null,
+  })
+  const [mapPickerOpen, setMapPickerOpen] = useState(
+    editItem?.latitude != null && editItem?.longitude != null,
+  )
   const today = getLocalDateValue()
 
   useEffect(() => {
@@ -74,6 +83,8 @@ function ReportForm({ editId }) {
       description: formData.get('description').trim(),
       brand: formData.get('brand').trim(),
       location: formData.get('location').trim(),
+      latitude: coordinates.latitude,
+      longitude: coordinates.longitude,
       date: formData.get('date'),
       status,
     }
@@ -190,6 +201,28 @@ function ReportForm({ editId }) {
               <div className="form-section-heading"><span>02</span><div><h2>Where and when?</h2><p>A rough idea is just fine.</p></div></div>
               <div className="form-grid">
                 <label className="form-field field-span-two"><span>Location <b>*</b></span><div className="input-with-icon"><MapPin size={17} /><input name="location" placeholder="Where did you last see it?" required maxLength="100" defaultValue={editItem?.location || ''} /></div></label>
+                <div className="field-span-two location-pin-field">
+                  <button
+                    aria-expanded={mapPickerOpen}
+                    className="location-map-toggle"
+                    onClick={() => setMapPickerOpen((open) => !open)}
+                    type="button"
+                  >
+                    <MapPin size={16} />
+                    <span>{mapPickerOpen ? 'Hide map pin' : 'Pin on map (optional)'}</span>
+                    <small>{coordinates.latitude != null && coordinates.longitude != null ? 'Pin selected' : 'Adds an approximate location'}</small>
+                  </button>
+                  {mapPickerOpen && (
+                    <Suspense fallback={<div className="location-map-loading" role="status">Loading map…</div>}>
+                      <LocationMap
+                        editable
+                        latitude={coordinates.latitude}
+                        longitude={coordinates.longitude}
+                        onChange={setCoordinates}
+                      />
+                    </Suspense>
+                  )}
+                </div>
                 <label className="form-field field-span-two"><span>{status === 'lost' ? 'Date last seen' : 'Date found'} <b>*</b></span><div className="input-with-icon"><CalendarDays size={17} /><input name="date" type="date" max={today} defaultValue={editItem?.date || today} required /></div></label>
               </div>
             </section>

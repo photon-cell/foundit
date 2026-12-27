@@ -1,5 +1,5 @@
 import { ArrowLeft, ArrowRight, CalendarDays, Heart, MapPin, MessageCircle, ShieldCheck } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import ItemCard from '../components/ItemCard.jsx'
 import { DetailSkeleton } from '../components/Skeletons.jsx'
@@ -10,6 +10,8 @@ import { useToast } from '../hooks/useToast.js'
 import { createClaim, fetchClaimForItemAndUser } from '../services/claimsService.js'
 import { formatDate } from '../utils/format.js'
 import { findPotentialMatches } from '../utils/matching.js'
+
+const LocationMap = lazy(() => import('../components/LocationMap.jsx'))
 
 function ItemDetailsPage() {
   const { itemId } = useParams()
@@ -175,6 +177,16 @@ function ItemDetailsPage() {
             {isOwned && <Link className="text-link" to={`/report?edit=${encodeURIComponent(item.id)}`}>Edit your report <ArrowRight size={15} /></Link>}
           </div>
         </section>
+        {item.latitude != null && item.longitude != null && (
+          <section className="item-location-map-section">
+            <div className="section-heading">
+              <div><span className="eyebrow">Approximate location</span><h2>Where it was reported</h2></div>
+            </div>
+            <Suspense fallback={<div className="location-map-loading" role="status">Loading map…</div>}>
+              <LocationMap items={[item]} />
+            </Suspense>
+          </section>
+        )}
         {itemMatches.length > 0 && (
           <section className="related-section">
             <div className="section-heading"><div><span className="eyebrow">Worth a closer look</span><h2>Possible matches</h2><p>Based on item details, location, and date.</p></div></div>

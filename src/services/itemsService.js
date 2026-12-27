@@ -21,6 +21,8 @@ function mapItem(row) {
     workflowStatus: row.workflow_status,
     isResolved: row.is_resolved,
     location: row.location,
+    latitude: row.latitude ?? null,
+    longitude: row.longitude ?? null,
     date: row.date,
     color: row.color,
     brand: row.brand || '',
@@ -33,6 +35,15 @@ function mapItem(row) {
     updatedAt: row.updated_at,
     timeAgo: createdAt ? new Intl.DateTimeFormat('en', { dateStyle: 'medium' }).format(new Date(createdAt)) : '',
   }
+}
+
+function normalizeCoordinate(value, minimum, maximum) {
+  if (value === undefined || value === null || value === '') return null
+  const coordinate = Number(value)
+  if (!Number.isFinite(coordinate) || coordinate < minimum || coordinate > maximum) {
+    throw new Error('Choose a valid location pin before saving this report.')
+  }
+  return coordinate
 }
 
 function requireUser(user) {
@@ -97,6 +108,8 @@ export async function fetchItems() {
 
 export async function createItem(data, imageFile, user) {
   requireUser(user)
+  const latitude = normalizeCoordinate(data.latitude, -90, 90)
+  const longitude = normalizeCoordinate(data.longitude, -180, 180)
   let image = {}
   if (imageFile) image = await uploadImage(imageFile, user)
 
@@ -113,6 +126,8 @@ export async function createItem(data, imageFile, user) {
         workflow_status: 'Looking for matches',
         is_resolved: false,
         location: data.location,
+        latitude,
+        longitude,
         date: data.date,
         color: data.color,
         brand: data.brand || '',
@@ -136,6 +151,10 @@ export async function createItem(data, imageFile, user) {
 
 export async function updateItem(id, updates, newImageFile, user, removeImageFile = false) {
   requireUser(user)
+  const hasLatitude = Object.prototype.hasOwnProperty.call(updates, 'latitude')
+  const hasLongitude = Object.prototype.hasOwnProperty.call(updates, 'longitude')
+  const latitude = hasLatitude ? normalizeCoordinate(updates.latitude, -90, 90) : null
+  const longitude = hasLongitude ? normalizeCoordinate(updates.longitude, -180, 180) : null
   const { data: existing, error: lookupError } = await supabase
     .from('items')
     .select('image_path')
@@ -159,6 +178,8 @@ export async function updateItem(id, updates, newImageFile, user, removeImageFil
     brand: updates.brand || '',
     updated_at: new Date().toISOString(),
   }
+  if (hasLatitude) columns.latitude = latitude
+  if (hasLongitude) columns.longitude = longitude
   if (image || removeImageFile) {
     columns.image_url = image?.imageUrl || null
     columns.image_path = image?.imagePath || null
