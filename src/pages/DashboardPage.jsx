@@ -2,14 +2,18 @@ import { ArrowRight, Bell, Check, ChevronRight, CircleHelp, Heart, MapPin, Penci
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import ClaimThread from '../components/ClaimThread.jsx'
+import MatchConfidence from '../components/MatchConfidence.jsx'
+import { DashboardSkeleton } from '../components/Skeletons.jsx'
 import { useAuth } from '../hooks/useAuth.js'
 import { useItems } from '../hooks/useItems.js'
+import { useToast } from '../hooks/useToast.js'
 import { fetchClaimsForUser } from '../services/claimsService.js'
 import { formatDate } from '../utils/format.js'
 import { findPotentialMatches } from '../utils/matching.js'
 
 function DashboardPage() {
   const { user } = useAuth()
+  const toast = useToast()
   const { items, myItems, loading, error, refreshItems, deleteItem, toggleResolved } = useItems()
   const [searchParams, setSearchParams] = useSearchParams()
   const [claims, setClaims] = useState([])
@@ -93,27 +97,48 @@ function DashboardPage() {
     setSearchParams(nextParams)
   }
 
-  function handleDelete(item) {
+  async function handleDelete(item) {
     if (window.confirm(`Delete the report for “${item.title}”? This cannot be undone.`)) {
-      deleteItem(item)
+      try {
+        const deleted = await deleteItem(item)
+        if (deleted) toast.success('Report deleted.')
+        else toast.error('Could not delete this report. Check the error details and try again.')
+      } catch (deleteError) {
+        toast.error(deleteError?.message || 'Could not delete this report.')
+      }
+    }
+  }
+
+  async function handleToggleResolved(item) {
+    try {
+      const updated = await toggleResolved(item.id)
+      if (updated) toast.success(item.isResolved ? 'Report reopened.' : 'Report marked resolved.')
+      else toast.error('Could not update this report. Check the error details and try again.')
+    } catch (updateError) {
+      toast.error(updateError?.message || 'Could not update this report.')
     }
   }
 
   if (loading) {
-    return <section className="container not-found-state" role="status"><p>Loading your dashboard…</p></section>
+    return <><title>Dashboard — FoundIt</title><DashboardSkeleton /></>
   }
 
   if (error && items.length === 0) {
     return (
+      <>
+      <title>Dashboard unavailable — FoundIt</title>
       <section className="container not-found-state">
         <span className="empty-state-icon">!</span><h1>Your dashboard couldn’t load</h1>
         <p>{error}</p>
         <button className="button button-primary" onClick={refreshItems} type="button">Try again <ArrowRight size={16} /></button>
       </section>
+      </>
     )
   }
 
   return (
+    <>
+    <title>Dashboard — FoundIt</title>
     <div className="dashboard-page">
       <div className="container dashboard-container">
         <div className="dashboard-topline"><div className="breadcrumb"><Link to="/">Home</Link><span>/</span><span>My dashboard</span></div><span className="dashboard-demo-label"><span className="live-dot" /> Signed in</span></div>
@@ -147,7 +172,7 @@ function DashboardPage() {
                           <span className={`report-state${item.isResolved ? ' state-active' : ''}`}><span />{workflowStatus}</span>
                           <small>{item.updatedAt ? `Updated ${new Intl.DateTimeFormat('en', { dateStyle: 'medium' }).format(new Date(item.updatedAt))}` : 'Recently updated'}</small>
                           <div className="my-report-actions">
-                            <button type="button" onClick={() => toggleResolved(item.id)} title={item.isResolved ? 'Reopen report' : 'Mark resolved'} aria-label={item.isResolved ? `Reopen ${item.title}` : `Mark ${item.title} resolved`}><RotateCcw size={13} />{item.isResolved ? 'Reopen' : 'Resolve'}</button>
+                            <button type="button" onClick={() => handleToggleResolved(item)} title={item.isResolved ? 'Reopen report' : 'Mark resolved'} aria-label={item.isResolved ? `Reopen ${item.title}` : `Mark ${item.title} resolved`}><RotateCcw size={13} />{item.isResolved ? 'Reopen' : 'Resolve'}</button>
                             <Link to={`/report?edit=${encodeURIComponent(item.id)}`} aria-label={`Edit ${item.title}`}><Pencil size={13} />Edit</Link>
                             <button className="delete-report-button" type="button" onClick={() => handleDelete(item)} aria-label={`Delete ${item.title}`}><Trash2 size={13} />Delete</button>
                           </div>
@@ -200,7 +225,7 @@ function DashboardPage() {
                   {matches.slice(0, 3).map((match) => (
                     <article className="match-card" key={`${match.userItem.id}-${match.item.id}`}>
                       <div className="match-card-image"><img src={match.item.image} alt={match.item.title} onError={(event) => { event.currentTarget.src = '/item-placeholder.svg' }} /><span className="match-score">{match.score}% match</span></div>
-                      <div className="match-card-copy"><span className="match-overline"><Sparkles size={13} /> For your {match.userItem.title.toLowerCase()}</span><h3>{match.item.title}</h3><p><MapPin size={14} />{match.item.location}</p><p className="match-description">{match.reason}.</p><Link className="text-link" to={`/item/${encodeURIComponent(match.item.id)}`}>Take a closer look <ArrowRight size={15} /></Link></div>
+                      <div className="match-card-copy"><span className="match-overline"><Sparkles size={13} /> For your {match.userItem.title.toLowerCase()}</span><h3>{match.item.title}</h3><p><MapPin size={14} />{match.item.location}</p><MatchConfidence match={match} /><Link className="text-link" to={`/item/${encodeURIComponent(match.item.id)}`}>Take a closer look <ArrowRight size={15} /></Link></div>
                     </article>
                   ))}
                 </div>
@@ -224,6 +249,7 @@ function DashboardPage() {
         </div>
       </div>
     </div>
+    </>
   )
 }
 

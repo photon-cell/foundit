@@ -16,6 +16,7 @@ import {
 import { Link } from 'react-router-dom'
 import ItemCard from '../components/ItemCard.jsx'
 import SearchBar from '../components/SearchBar.jsx'
+import { ItemGridSkeleton } from '../components/Skeletons.jsx'
 import { useItems } from '../hooks/useItems.js'
 
 const categoryLinks = [
@@ -35,6 +36,7 @@ function HomePage() {
 
   return (
     <>
+      <title>FoundIt — Let’s bring it home</title>
       <section className="hero-section">
         <div className="hero-glow" aria-hidden="true" />
         <div className="container hero-inner">
@@ -116,7 +118,7 @@ function HomePage() {
             <div><span className="eyebrow">A little hope, every day</span><h2>Recently reported</h2><p>Reports shared by communities across Nepal.</p></div>
             <Link className="button button-outline" to="/browse">See all reports <ArrowRight size={16} /></Link>
           </div>
-          {loading ? <p className="data-message" role="status">Loading recent reports…</p> : error ? (
+          {loading ? <ItemGridSkeleton count={4} /> : error ? (
             <div className="data-message data-error" role="alert"><span>{error}</span><button className="button button-outline" onClick={refreshItems} type="button">Try again</button></div>
           ) : recentItems.length ? (
             <div className="item-grid">{recentItems.map((item) => <ItemCard item={item} key={item.id} />)}</div>

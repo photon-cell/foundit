@@ -2,15 +2,19 @@ import { ArrowLeft, ArrowRight, CalendarDays, Heart, MapPin, MessageCircle, Shie
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import ItemCard from '../components/ItemCard.jsx'
+import { DetailSkeleton } from '../components/Skeletons.jsx'
 import StatusBadge from '../components/StatusBadge.jsx'
 import { useAuth } from '../hooks/useAuth.js'
 import { useItems } from '../hooks/useItems.js'
+import { useToast } from '../hooks/useToast.js'
 import { createClaim, fetchClaimForItemAndUser } from '../services/claimsService.js'
 import { formatDate } from '../utils/format.js'
+import { findPotentialMatches } from '../utils/matching.js'
 
 function ItemDetailsPage() {
   const { itemId } = useParams()
   const location = useLocation()
+  const toast = useToast()
   const { user } = useAuth()
   const { items, loading, error, refreshItems } = useItems()
   const item = items.find((entry) => entry.id === itemId)
@@ -51,34 +55,43 @@ function ItemDetailsPage() {
       const createdClaim = await createClaim({ item, message: claimMessage, user })
       setClaimLookup({ key: claimKey, claim: createdClaim, error: '' })
       setClaimMessage('')
+      toast.success('Your claim was sent to the report owner.')
     } catch (submitError) {
-      setClaimLookup({ key: claimKey, claim: null, error: submitError?.message || 'Unable to submit your claim. Please try again.' })
+      const message = submitError?.message || 'Unable to submit your claim. Please try again.'
+      setClaimLookup({ key: claimKey, claim: null, error: message })
+      toast.error(message)
     } finally {
       setClaimSubmitting(false)
     }
   }
 
   if (loading) {
-    return <section className="container not-found-state" role="status"><p>Loading this report…</p></section>
+    return <><title>Loading report — FoundIt</title><DetailSkeleton /></>
   }
 
   if (error) {
     return (
+      <>
+      <title>Report unavailable — FoundIt</title>
       <section className="container not-found-state">
         <span className="empty-state-icon">!</span><h1>Reports couldn’t load</h1>
         <p>{error}</p>
         <button className="button button-primary" onClick={refreshItems} type="button">Try again <ArrowRight size={16} /></button>
       </section>
+      </>
     )
   }
 
   if (!item) {
     return (
+      <>
+      <title>Report not found — FoundIt</title>
       <section className="container not-found-state">
         <span className="empty-state-icon">?</span><h1>This report wandered off</h1>
         <p>We couldn’t find that item. It may have been removed or the link may be out of date.</p>
         <Link className="button button-primary" to="/browse">Browse all reports <ArrowRight size={16} /></Link>
       </section>
+      </>
     )
   }
 
@@ -86,8 +99,11 @@ function ItemDetailsPage() {
     .filter((entry) => entry.id !== item.id)
     .sort((first, second) => Number(second.category === item.category) - Number(first.category === item.category))
     .slice(0, 3)
+  const itemMatches = findPotentialMatches([item], items).slice(0, 3)
 
   return (
+    <>
+    <title>{item.title} — FoundIt</title>
     <div className="detail-page">
       <div className="container detail-container">
         <div className="breadcrumb detail-breadcrumb"><Link to="/browse"><ArrowLeft size={14} /> Back to reports</Link><span>/</span><span>{item.category}</span></div>
@@ -159,6 +175,12 @@ function ItemDetailsPage() {
             {isOwned && <Link className="text-link" to={`/report?edit=${encodeURIComponent(item.id)}`}>Edit your report <ArrowRight size={15} /></Link>}
           </div>
         </section>
+        {itemMatches.length > 0 && (
+          <section className="related-section">
+            <div className="section-heading"><div><span className="eyebrow">Worth a closer look</span><h2>Possible matches</h2><p>Based on item details, location, and date.</p></div></div>
+            <div className="item-grid related-grid">{itemMatches.map((match) => <ItemCard item={match.item} key={match.item.id} match={match} />)}</div>
+          </section>
+        )}
         {relatedItems.length > 0 && (
           <section className="related-section">
             <div className="section-heading"><div><span className="eyebrow">Keep looking</span><h2>More {item.category.toLowerCase()}</h2></div><Link className="text-link" to={`/browse?category=${encodeURIComponent(item.category)}`}>See all reports <ArrowRight size={15} /></Link></div>
@@ -167,6 +189,7 @@ function ItemDetailsPage() {
         )}
       </div>
     </div>
+    </>
   )
 }
 

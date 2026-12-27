@@ -2,6 +2,7 @@ import { Search, SlidersHorizontal, Sparkles, X } from 'lucide-react'
 import { useMemo } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import ItemCard from '../components/ItemCard.jsx'
+import { ItemGridSkeleton } from '../components/Skeletons.jsx'
 import { categories } from '../data/items.js'
 import { useItems } from '../hooks/useItems.js'
 import { filterItems } from '../utils/format.js'
@@ -80,7 +81,9 @@ function BrowsePage() {
   }
 
   return (
-    <div className="browse-page">
+    <>
+      <title>Browse lost and found reports — FoundIt</title>
+      <div className="browse-page">
       <section className="browse-heading">
         <div className="container">
           <div className="breadcrumb"><Link to="/">Home</Link><span>/</span><span>Browse items</span></div>
@@ -163,7 +166,7 @@ function BrowsePage() {
           )}
         </div>
         {loading ? (
-          <p className="data-message" role="status">Loading reports…</p>
+          <ItemGridSkeleton className="browse-grid" />
         ) : error ? (
           <div className="data-message data-error" role="alert"><span>{error}</span><button className="button button-outline" onClick={refreshItems} type="button">Try again</button></div>
         ) : filteredItems.length > 0 ? (
@@ -178,7 +181,8 @@ function BrowsePage() {
           </div>
         )}
       </section>
-    </div>
+      </div>
+    </>
   )
 }
 

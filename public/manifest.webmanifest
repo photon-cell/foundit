@@ -1,0 +1,16 @@
+{
+  "name": "FoundIt — Let’s bring it home",
+  "short_name": "FoundIt",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#080a12",
+  "theme_color": "#080a12",
+  "icons": [
+    {
+      "src": "/foundit-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

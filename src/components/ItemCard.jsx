@@ -1,8 +1,9 @@
 import { ArrowUpRight, MapPin } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import MatchConfidence from './MatchConfidence.jsx'
 import { formatDate } from '../utils/format.js'
 
-function ItemCard({ item }) {
+function ItemCard({ item, match }) {
   return (
     <article className="item-card">
       <Link className="item-card-image-link" to={`/item/${item.id}`} aria-label={`View ${item.title}`}>
@@ -18,6 +19,7 @@ function ItemCard({ item }) {
           <span className="avatar avatar-small">{item.initials}</span>
           <span>Shared by <strong>{item.reporter}</strong></span>
         </div>
+        {match && <MatchConfidence match={match} />}
       </div>
     </article>
   )

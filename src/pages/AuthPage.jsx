@@ -75,6 +75,8 @@ function AuthPage() {
   }
 
   return (
+    <>
+    <title>{creatingAccount ? 'Create an account — FoundIt' : 'Sign in — FoundIt'}</title>
     <div className="report-page">
       <div className="container auth-container">
         <div className="breadcrumb"><Link to="/">Home</Link><span>/</span><span>{creatingAccount ? 'Create account' : 'Sign in'}</span></div>
@@ -117,6 +119,7 @@ function AuthPage() {
         </form>
       </div>
     </div>
+    </>
   )
 }
 

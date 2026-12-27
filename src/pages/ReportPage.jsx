@@ -1,6 +1,7 @@
 import { ArrowLeft, ArrowRight, CalendarDays, Check, ImagePlus, MapPin, ShieldCheck, Upload, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { useToast } from '../hooks/useToast.js'
 import { categories } from '../data/items.js'
 import { useItems } from '../hooks/useItems.js'
 
@@ -13,6 +14,7 @@ function getLocalDateValue() {
 
 function ReportForm({ editId }) {
   const navigate = useNavigate()
+  const toast = useToast()
   const { items, myItems, loading, error, refreshItems, addItem, updateItem } = useItems()
   const editItem = items.find((item) => item.id === editId)
   const canEdit = editItem && myItems.some((item) => item.id === editId)
@@ -88,7 +90,11 @@ function ReportForm({ editId }) {
     } finally {
       setSubmitting(false)
     }
-    if (!result) return
+    if (!result) {
+      toast.error(editItem ? 'Could not update your report. Please review the error and try again.' : 'Could not publish your report. Please review the error and try again.')
+      return
+    }
+    toast.success(editItem ? 'Your report was updated.' : 'Your report was published.')
     setSubmittedId(editItem ? editItem.id : result)
     setSubmitted(true)
     window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -216,7 +222,12 @@ function ReportForm({ editId }) {
 function ReportPage() {
   const [searchParams] = useSearchParams()
   const editId = searchParams.get('edit')
-  return <ReportForm key={editId || 'new'} editId={editId} />
+  return (
+    <>
+      <title>{editId ? 'Edit report — FoundIt' : 'Report an item — FoundIt'}</title>
+      <ReportForm key={editId || 'new'} editId={editId} />
+    </>
+  )
 }
 
 export default ReportPage

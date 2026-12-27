@@ -1,5 +1,6 @@
 import { Check, RefreshCw, Send, X } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
+import { useToast } from '../hooks/useToast.js'
 import {
   fetchClaimMessages,
   sendClaimMessage,
@@ -11,6 +12,7 @@ function formatTimestamp(timestamp) {
 }
 
 function ClaimThread({ claim, user, onStatusUpdated }) {
+  const toast = useToast()
   const [messages, setMessages] = useState([])
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
@@ -26,12 +28,14 @@ function ClaimThread({ claim, user, onStatusUpdated }) {
     try {
       setMessages(await fetchClaimMessages(claim.id))
     } catch (loadError) {
-      setError(loadError.message || 'Unable to load this conversation.')
+      const errorMessage = loadError.message || 'Unable to load this conversation.'
+      setError(errorMessage)
+      toast.error(errorMessage)
     } finally {
       setLoading(false)
       setRefreshing(false)
     }
-  }, [claim.id])
+  }, [claim.id, toast])
 
   useEffect(() => {
     let active = true
@@ -40,13 +44,17 @@ function ClaimThread({ claim, user, onStatusUpdated }) {
         if (active) setMessages(nextMessages)
       })
       .catch((loadError) => {
-        if (active) setError(loadError.message || 'Unable to load this conversation.')
+        if (active) {
+          const errorMessage = loadError.message || 'Unable to load this conversation.'
+          setError(errorMessage)
+          toast.error(errorMessage)
+        }
       })
       .finally(() => {
         if (active) setLoading(false)
       })
     return () => { active = false }
-  }, [claim.id])
+  }, [claim.id, toast])
 
   async function handleSend(event) {
     event.preventDefault()
@@ -56,8 +64,11 @@ function ClaimThread({ claim, user, onStatusUpdated }) {
       await sendClaimMessage({ claimId: claim.id, body: message, user })
       setMessage('')
       await loadMessages(true)
+      toast.success('Reply sent.')
     } catch (sendError) {
-      setError(sendError.message || 'Unable to send your reply.')
+      const errorMessage = sendError.message || 'Unable to send your reply.'
+      setError(errorMessage)
+      toast.error(errorMessage)
     } finally {
       setSending(false)
     }
@@ -70,8 +81,11 @@ function ClaimThread({ claim, user, onStatusUpdated }) {
       await updateClaimStatus(claim.id, status)
       const refreshed = await onStatusUpdated()
       if (!refreshed) throw new Error('The status was changed, but the inbox could not refresh. Reload the Dashboard to confirm it.')
+      toast.success(status === 'accepted' ? 'Claim accepted.' : 'Claim declined.')
     } catch (statusError) {
-      setError(statusError.message || 'Unable to update this claim.')
+      const errorMessage = statusError.message || 'Unable to update this claim.'
+      setError(errorMessage)
+      toast.error(errorMessage)
     } finally {
       setUpdatingStatus(false)
     }
