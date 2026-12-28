@@ -3,6 +3,8 @@ import { useAuth } from '../hooks/useAuth.js'
 import { useToast } from '../hooks/useToast.js'
 import { supabase } from '../lib/supabaseClient.js'
 import { fetchClaimNotificationContext } from '../services/claimsService.js'
+import { fetchSavedSearches } from '../services/savedFeaturesService.js'
+import { matchesSavedSearch } from '../utils/savedFeatures.js'
 
 import { NotificationsContext } from './notificationsContext.js'
 
@@ -17,6 +19,33 @@ export function NotificationsProvider({ children }) {
     setNotificationState((current) => ({ userId: user.id, entries: [{ ...entry, id: `${Date.now()}-${Math.random()}`, read: false }, ...(current.userId === user.id ? current.entries : [])].slice(0, 15) }))
     toast.info(entry.title)
   }, [toast, user])
+
+  const notifyNewReport = useCallback(async (row) => {
+    if (row.user_id === user.id) return
+    try {
+      const savedSearches = await fetchSavedSearches(user)
+      const matches = savedSearches.filter((search) => matchesSavedSearch(row, search.filters))
+      if (matches.length) {
+        const searchLabel = matches.length === 1 ? `“${matches[0].name}”` : `${matches.length} saved searches`
+        addNotification({
+          title: `New match for ${searchLabel}`,
+          detail: `${row.title} · ${row.location || 'Community report'}`,
+          to: `/item/${encodeURIComponent(row.id)}`,
+          createdAt: row.created_at,
+        })
+        return
+      }
+    } catch (error) {
+      console.error('Unable to check saved searches for a new report.', error)
+    }
+
+    addNotification({
+      title: `New ${row.status} report: “${row.title}”`,
+      detail: row.location || 'Community report',
+      to: `/item/${encodeURIComponent(row.id)}`,
+      createdAt: row.created_at,
+    })
+  }, [addNotification, user])
 
   useEffect(() => {
     if (!user?.id) return undefined
@@ -38,14 +67,13 @@ export function NotificationsProvider({ children }) {
         addNotification({ title: 'New claim', detail: 'Someone is interested in your report.', to: '/messages', createdAt: payload.new.created_at })
       })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'items' }, (payload) => {
-        const row = payload.new
-        if (row.user_id !== user.id) addNotification({ title: `New ${row.status} report: “${row.title}”`, detail: row.location || 'Community report', to: `/item/${encodeURIComponent(row.id)}`, createdAt: row.created_at })
+        void notifyNewReport(payload.new)
       })
       .subscribe((status) => {
         if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') console.warn('FoundIt realtime notifications are unavailable.')
       })
     return () => { active = false; supabase.removeChannel(channel) }
-  }, [user?.id, addNotification])
+  }, [user?.id, addNotification, notifyNewReport])
 
   const markAllRead = useCallback(() => setNotificationState((current) => ({ ...current, entries: current.entries.map((entry) => ({ ...entry, read: true })) })), [])
   return <NotificationsContext.Provider value={{ notifications, markAllRead }}>{children}</NotificationsContext.Provider>

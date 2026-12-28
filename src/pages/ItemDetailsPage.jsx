@@ -2,10 +2,12 @@ import { ArrowLeft, ArrowRight, CalendarDays, Heart, MapPin, MessageCircle, Shie
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import ItemCard from '../components/ItemCard.jsx'
+import SaveItemButton from '../components/SaveItemButton.jsx'
 import { DetailSkeleton } from '../components/Skeletons.jsx'
 import StatusBadge from '../components/StatusBadge.jsx'
 import { useAuth } from '../hooks/useAuth.js'
 import { useItems } from '../hooks/useItems.js'
+import { useRecentItems } from '../hooks/useRecentItems.js'
 import { useToast } from '../hooks/useToast.js'
 import { createClaim, fetchClaimForItemAndUser } from '../services/claimsService.js'
 import { formatDate } from '../utils/format.js'
@@ -19,7 +21,9 @@ function ItemDetailsPage() {
   const toast = useToast()
   const { user } = useAuth()
   const { items, loading, error, refreshItems } = useItems()
+  const { recordViewed } = useRecentItems()
   const item = items.find((entry) => entry.id === itemId)
+  const viewedItemId = item?.id
   const isOwned = Boolean(user && item && user.id === item.userId)
   const [claimRefreshKey, setClaimRefreshKey] = useState(0)
   const claimKey = item && user ? `${item.id}:${user.id}:${claimRefreshKey}` : ''
@@ -49,6 +53,10 @@ function ItemDetailsPage() {
       })
     return () => { active = false }
   }, [user, item, isOwned, claimKey, claimRefreshKey])
+
+  useEffect(() => {
+    if (viewedItemId) recordViewed(viewedItemId)
+  }, [viewedItemId, recordViewed])
 
   async function handleClaimSubmit(event) {
     event.preventDefault()
@@ -171,6 +179,7 @@ function ItemDetailsPage() {
               )}
             </section>
             <div className="detail-actions">
+              <SaveItemButton className="button button-outline" itemId={item.id} itemTitle={item.title} showLabel />
               <Link className="button button-outline" to="/report"><Heart size={17} /> Report a match</Link>
             </div>
             <p className="safety-note"><ShieldCheck size={15} /> Meet in a public place and keep personal details private.</p>

@@ -5,6 +5,7 @@ import ProtectedRoute from './components/ProtectedRoute.jsx'
 import { AuthProvider } from './context/AuthContext.jsx'
 import { ItemsProvider } from './context/ItemsContext.jsx'
 import { NotificationsProvider } from './context/NotificationsContext.jsx'
+import { SavedFeaturesProvider } from './context/SavedFeaturesProvider.jsx'
 import { ToastProvider } from './context/ToastContext.jsx'
 
 const AuthPage = lazy(() => import('./pages/AuthPage.jsx'))
@@ -30,27 +31,29 @@ function App() {
   return (
     <ToastProvider>
       <AuthProvider>
-        <NotificationsProvider>
-          <ItemsProvider>
-            <BrowserRouter>
-              <AppShell>
-                <Suspense fallback={<RouteLoading />}>
-                  <Routes>
-                    <Route path="/" element={<HomePage />} />
-                    <Route path="/browse" element={<BrowsePage />} />
-                    <Route path="/item/:itemId" element={<ItemDetailsPage />} />
-                    <Route path="/auth" element={<AuthPage />} />
-                    <Route path="/report" element={<ProtectedRoute><ReportPage /></ProtectedRoute>} />
-                    <Route path="/dashboard" element={<ProtectedRoute><DashboardPage /></ProtectedRoute>} />
-                    <Route path="/messages" element={<ProtectedRoute><MessagesPage /></ProtectedRoute>} />
-                    <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
-                    <Route path="*" element={<NotFoundPage />} />
-                  </Routes>
-                </Suspense>
-              </AppShell>
-            </BrowserRouter>
-          </ItemsProvider>
-        </NotificationsProvider>
+        <SavedFeaturesProvider>
+          <NotificationsProvider>
+            <ItemsProvider>
+              <BrowserRouter>
+                <AppShell>
+                  <Suspense fallback={<RouteLoading />}>
+                    <Routes>
+                      <Route path="/" element={<HomePage />} />
+                      <Route path="/browse" element={<BrowsePage />} />
+                      <Route path="/item/:itemId" element={<ItemDetailsPage />} />
+                      <Route path="/auth" element={<AuthPage />} />
+                      <Route path="/report" element={<ProtectedRoute><ReportPage /></ProtectedRoute>} />
+                      <Route path="/dashboard" element={<ProtectedRoute><DashboardPage /></ProtectedRoute>} />
+                      <Route path="/messages" element={<ProtectedRoute><MessagesPage /></ProtectedRoute>} />
+                      <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
+                      <Route path="*" element={<NotFoundPage />} />
+                    </Routes>
+                  </Suspense>
+                </AppShell>
+              </BrowserRouter>
+            </ItemsProvider>
+          </NotificationsProvider>
+        </SavedFeaturesProvider>
       </AuthProvider>
     </ToastProvider>
   )

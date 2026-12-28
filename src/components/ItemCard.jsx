@@ -1,6 +1,7 @@
 import { ArrowUpRight, MapPin } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import MatchConfidence from './MatchConfidence.jsx'
+import SaveItemButton from './SaveItemButton.jsx'
 import { formatDate } from '../utils/format.js'
 
 function ItemCard({ item, match }) {
@@ -11,6 +12,7 @@ function ItemCard({ item, match }) {
         <span className={`status-pill status-${item.status}`}>{item.status === 'lost' ? 'Lost' : 'Found'}</span>
         <span className="card-arrow" aria-hidden="true"><ArrowUpRight size={17} /></span>
       </Link>
+      <SaveItemButton className="item-card-save" itemId={item.id} itemTitle={item.title} />
       <div className="item-card-body">
         <div className="item-card-meta"><span>{item.category}</span><span>{formatDate(item.date)}</span></div>
         <h3><Link to={`/item/${item.id}`}>{item.title}</Link></h3>

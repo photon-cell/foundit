@@ -64,6 +64,71 @@ create policy "Users can delete their own items"
   to authenticated
   using ((select auth.uid()) = user_id);
 
+create table if not exists public.saved_items (
+  user_id uuid references auth.users(id) on delete cascade not null,
+  item_id uuid references public.items(id) on delete cascade not null,
+  created_at timestamptz default now() not null,
+  primary key (user_id, item_id)
+);
+
+create index if not exists saved_items_user_created_idx
+  on public.saved_items (user_id, created_at desc);
+
+alter table public.saved_items enable row level security;
+revoke all on public.saved_items from anon, authenticated;
+grant select, insert, delete on public.saved_items to authenticated;
+
+drop policy if exists "Users can view their saved items" on public.saved_items;
+create policy "Users can view their saved items"
+  on public.saved_items for select
+  to authenticated
+  using ((select auth.uid()) = user_id);
+
+drop policy if exists "Users can save their own items" on public.saved_items;
+create policy "Users can save their own items"
+  on public.saved_items for insert
+  to authenticated
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "Users can remove their saved items" on public.saved_items;
+create policy "Users can remove their saved items"
+  on public.saved_items for delete
+  to authenticated
+  using ((select auth.uid()) = user_id);
+
+create table if not exists public.saved_searches (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references auth.users(id) on delete cascade not null,
+  name text not null check (char_length(trim(name)) between 1 and 80),
+  filters jsonb not null check (jsonb_typeof(filters) = 'object'),
+  created_at timestamptz default now() not null
+);
+
+create index if not exists saved_searches_user_created_idx
+  on public.saved_searches (user_id, created_at desc);
+
+alter table public.saved_searches enable row level security;
+revoke all on public.saved_searches from anon, authenticated;
+grant select, insert, delete on public.saved_searches to authenticated;
+
+drop policy if exists "Users can view their saved searches" on public.saved_searches;
+create policy "Users can view their saved searches"
+  on public.saved_searches for select
+  to authenticated
+  using ((select auth.uid()) = user_id);
+
+drop policy if exists "Users can create their saved searches" on public.saved_searches;
+create policy "Users can create their saved searches"
+  on public.saved_searches for insert
+  to authenticated
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "Users can delete their saved searches" on public.saved_searches;
+create policy "Users can delete their saved searches"
+  on public.saved_searches for delete
+  to authenticated
+  using ((select auth.uid()) = user_id);
+
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values (
   'item-images',

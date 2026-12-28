@@ -1,18 +1,26 @@
-import { ArrowRight, Bell, Check, ChevronRight, CircleHelp, Heart, MapPin, Pencil, Plus, RotateCcw, ShieldCheck, Sparkles, Trash2 } from 'lucide-react'
+import { ArrowRight, Bell, BookmarkCheck, Check, ChevronRight, CircleHelp, Clock3, Heart, MapPin, Pencil, Plus, RotateCcw, Search, ShieldCheck, Sparkles, Trash2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import ItemCard from '../components/ItemCard.jsx'
 import MatchConfidence from '../components/MatchConfidence.jsx'
 import { DashboardSkeleton } from '../components/Skeletons.jsx'
 import { useAuth } from '../hooks/useAuth.js'
 import { useItems } from '../hooks/useItems.js'
+import { useRecentItems } from '../hooks/useRecentItems.js'
+import { useSavedFeatures } from '../hooks/useSavedFeatures.js'
 import { useToast } from '../hooks/useToast.js'
 import { formatDate } from '../utils/format.js'
 import { findPotentialMatches } from '../utils/matching.js'
+import { buildSavedSearchUrl } from '../utils/savedFeatures.js'
 
 function DashboardPage() {
   const { user } = useAuth()
   const toast = useToast()
   const { items, myItems, loading, error, refreshItems, deleteItem, toggleResolved } = useItems()
+  const { savedItemIds, savedSearches, loading: savedFeaturesLoading, error: savedFeaturesError, removeSavedSearch } = useSavedFeatures()
+  const { recentItemIds, error: recentItemsError } = useRecentItems()
   const matches = findPotentialMatches(myItems, items)
+  const savedReports = savedItemIds.map((id) => items.find((item) => item.id === id)).filter(Boolean)
+  const recentlyViewed = recentItemIds.map((id) => items.find((item) => item.id === id)).filter(Boolean)
   const resolvedCount = myItems.filter((item) => item.isResolved).length
   const fullName = user.user_metadata?.full_name || 'Community member'
   const firstName = fullName.split(/\s+/)[0]
@@ -39,6 +47,24 @@ function DashboardPage() {
     } catch (updateError) {
       toast.error(updateError?.message || 'Could not update this report.')
     }
+  }
+
+  async function handleRemoveSavedSearch(search) {
+    try {
+      await removeSavedSearch(search.id)
+      toast.success(`“${search.name}” alert removed.`)
+    } catch (removeError) {
+      toast.error(removeError?.message || 'Unable to remove this saved search.')
+    }
+  }
+
+  function getSavedSearchSummary(filters) {
+    return [
+      filters.q ? `“${filters.q}”` : '',
+      filters.category && filters.category !== 'all' ? filters.category : '',
+      filters.status && filters.status !== 'all' ? filters.status : '',
+      filters.hideResolved ? 'Hide resolved' : '',
+    ].filter(Boolean).join(' · ') || 'All reports'
   }
 
   if (loading) {
@@ -108,6 +134,51 @@ function DashboardPage() {
                 <div className="empty-state dashboard-empty"><span className="empty-state-icon"><Heart size={22} /></span><h2>No reports yet</h2><p>Your reports will appear here once you share one with the community.</p><Link className="button button-primary" to="/report">Create a report <ArrowRight size={15} /></Link></div>
               )}
               <Link className="dashboard-browse-link" to="/browse">Explore more community reports <ArrowRight size={15} /></Link>
+            </section>
+
+            <section className="dashboard-section dashboard-library">
+              <div className="dashboard-section-heading"><div><span className="eyebrow">Your personal library</span><h2>Saved &amp; recently viewed</h2></div></div>
+              {savedFeaturesError && <p className="data-message data-error" role="alert">{savedFeaturesError}</p>}
+              <div className="dashboard-library-grid">
+                <section className="dashboard-library-group">
+                  <h3><BookmarkCheck size={16} /> Saved reports <span className="heading-count">{savedReports.length}</span></h3>
+                  {savedFeaturesLoading ? <p className="dashboard-library-empty" role="status">Loading saved reports…</p> : savedReports.length ? (
+                    <div className="item-grid dashboard-library-items">{savedReports.map((item) => <ItemCard item={item} key={item.id} />)}</div>
+                  ) : (
+                    <div className="dashboard-library-empty"><p>Save reports you want to come back to.</p><Link className="text-link" to="/browse">Explore reports <ArrowRight size={14} /></Link></div>
+                  )}
+                </section>
+                <section className="dashboard-library-group">
+                  <h3><Clock3 size={16} /> Recently viewed <span className="heading-count">{recentlyViewed.length}</span></h3>
+                  {recentItemsError && <p className="dashboard-library-error" role="alert">{recentItemsError}</p>}
+                  {recentlyViewed.length ? (
+                    <div className="dashboard-recent-list">
+                      {recentlyViewed.map((item) => (
+                        <Link className="dashboard-recent-row" key={item.id} to={`/item/${encodeURIComponent(item.id)}`}>
+                          <img alt="" onError={(event) => { event.currentTarget.src = '/item-placeholder.svg' }} src={item.image} />
+                          <span><strong>{item.title}</strong><small>{item.status} · {item.location}</small></span>
+                          <ChevronRight aria-hidden="true" size={16} />
+                        </Link>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="dashboard-library-empty"><p>Reports you open will show up here on this device.</p><Link className="text-link" to="/browse">Browse reports <ArrowRight size={14} /></Link></div>
+                  )}
+                </section>
+              </div>
+              <section className="dashboard-saved-searches">
+                <div className="dashboard-section-heading"><div><span className="eyebrow">Stay in the loop</span><h3><Search size={16} /> Saved search alerts</h3></div><Link className="text-link" to="/browse">Create a search <ArrowRight size={14} /></Link></div>
+                {savedFeaturesLoading ? <p className="dashboard-library-empty" role="status">Loading saved searches…</p> : savedSearches.length ? (
+                  <div className="dashboard-saved-search-list">
+                    {savedSearches.map((search) => (
+                      <div className="dashboard-saved-search" key={search.id}>
+                        <Link to={buildSavedSearchUrl(search.filters)}><strong>{search.name}</strong><small>{getSavedSearchSummary(search.filters)}</small></Link>
+                        <button aria-label={`Remove ${search.name} alert`} onClick={() => handleRemoveSavedSearch(search)} title="Remove saved search" type="button"><Trash2 size={15} /></button>
+                      </div>
+                    ))}
+                  </div>
+                ) : <p className="dashboard-library-empty">Save a filtered search from Browse to get an in-app alert for matching new reports.</p>}
+              </section>
             </section>
 
             <section className="dashboard-section dashboard-messages-summary"><div><span className="eyebrow">Private conversations</span><h2>Messages</h2><p>Review incoming claims and continue conversations with report owners.</p></div><Link className="button button-outline" to="/messages">Open messages <ArrowRight size={15} /></Link></section>

@@ -1,10 +1,14 @@
-import { Grid2X2, Map as MapIcon, Search, SlidersHorizontal, Sparkles, X } from 'lucide-react'
+import { BookmarkPlus, Grid2X2, Map as MapIcon, Search, SlidersHorizontal, Sparkles, X } from 'lucide-react'
 import { lazy, Suspense, useMemo, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import ItemCard from '../components/ItemCard.jsx'
 import { ItemGridSkeleton } from '../components/Skeletons.jsx'
 import { categories } from '../data/items.js'
+import { useAuth } from '../hooks/useAuth.js'
 import { useItems } from '../hooks/useItems.js'
+import { useSavedFeatures } from '../hooks/useSavedFeatures.js'
+import { useToast } from '../hooks/useToast.js'
+import { hasSavedSearchCriteria, normalizeSavedSearchFilters } from '../utils/savedFeatures.js'
 import { filterItems } from '../utils/format.js'
 
 const LocationMap = lazy(() => import('../components/LocationMap.jsx'))
@@ -45,8 +49,15 @@ function hasMapCoordinates(item) {
 
 function BrowsePage() {
   const [searchParams, setSearchParams] = useSearchParams()
+  const location = useLocation()
   const [viewMode, setViewMode] = useState('grid')
+  const [saveSearchOpen, setSaveSearchOpen] = useState(false)
+  const [searchName, setSearchName] = useState('')
+  const [savingSearch, setSavingSearch] = useState(false)
   const { items, loading, error, refreshItems } = useItems()
+  const { user } = useAuth()
+  const { createSavedSearch, loading: savedFeaturesLoading } = useSavedFeatures()
+  const toast = useToast()
   const query = searchParams.get('q') || ''
   const statusValue = searchParams.get('status')
   const status = statuses.some(([value]) => value === statusValue) ? statusValue : 'all'
@@ -75,6 +86,8 @@ function BrowsePage() {
   const hasActiveFilters = Boolean(
     query.trim() || status !== 'all' || category !== 'all' || hideResolved || sort !== 'newest',
   )
+  const savedSearchFilters = normalizeSavedSearchFilters({ q: query, status, category, hideResolved, sort })
+  const canSaveSearch = hasSavedSearchCriteria(savedSearchFilters)
 
   function updateFilter(key, value) {
     const nextParams = new URLSearchParams(searchParams)
@@ -90,6 +103,31 @@ function BrowsePage() {
     const nextParams = new URLSearchParams(searchParams)
     Object.keys(filterDefaults).forEach((key) => nextParams.delete(key))
     setSearchParams(nextParams, { replace: true })
+  }
+
+  async function handleSaveSearch(event) {
+    event.preventDefault()
+    setSavingSearch(true)
+    try {
+      await createSavedSearch({ name: searchName.trim(), filters: savedSearchFilters })
+      setSaveSearchOpen(false)
+      setSearchName('')
+      toast.success('Search saved. We’ll alert you when a new report matches.')
+    } catch (saveError) {
+      toast.error(saveError?.message || 'Unable to save this search.')
+    } finally {
+      setSavingSearch(false)
+    }
+  }
+
+  function openSaveSearch() {
+    const suggestedName = [
+      query.trim(),
+      category !== 'all' ? category : '',
+      status !== 'all' ? status : '',
+    ].filter(Boolean).join(' · ').slice(0, 80)
+    setSearchName(suggestedName || 'My saved search')
+    setSaveSearchOpen(true)
   }
 
   return (
@@ -178,11 +216,22 @@ function BrowsePage() {
               <button aria-pressed={viewMode === 'grid'} className={viewMode === 'grid' ? 'selected' : ''} onClick={() => setViewMode('grid')} type="button"><Grid2X2 size={14} /> Grid</button>
               <button aria-pressed={viewMode === 'map'} className={viewMode === 'map' ? 'selected' : ''} onClick={() => setViewMode('map')} type="button"><MapIcon size={14} /> Map</button>
             </div>
+            {canSaveSearch && !saveSearchOpen && (user ? (
+              <button className="browse-save-search" disabled={savingSearch || savedFeaturesLoading} onClick={openSaveSearch} type="button"><BookmarkPlus size={14} /> Save search</button>
+            ) : (
+              <Link className="browse-save-search" to="/auth" state={{ from: location }}><BookmarkPlus size={14} /> Sign in to save</Link>
+            ))}
             {hasActiveFilters && (
               <button className="browse-clear-filters" onClick={resetFilters} type="button">Clear all filters</button>
             )}
           </div>
         </div>
+        {saveSearchOpen && (
+          <form className="saved-search-form" onSubmit={handleSaveSearch}>
+            <label><span>Give this search a name</span><input autoFocus maxLength="80" onChange={(event) => setSearchName(event.target.value)} required value={searchName} /></label>
+            <div><button className="button button-primary" disabled={savingSearch || savedFeaturesLoading || !searchName.trim()} type="submit">{savingSearch ? 'Saving…' : 'Save alert'}</button><button className="saved-search-cancel" onClick={() => setSaveSearchOpen(false)} type="button">Cancel</button></div>
+          </form>
+        )}
         {loading ? (
           <ItemGridSkeleton className="browse-grid" />
         ) : error ? (
