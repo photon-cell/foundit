@@ -63,41 +63,43 @@ function HomePage() {
     <>
       <title>FoundIt — Your community hub</title>
       <div className="container home-workspace">
-        <section className="home-workspace-heading" aria-labelledby="home-title">
-          <div>
-            <span className="eyebrow"><span className="live-dot" /> Community workspace</span>
-            <h1 id="home-title">{greetingName ? `Welcome back, ${greetingName}.` : 'Find it. Bring it home.'}</h1>
-            <p>Search local reports, share a find, or pick up where you left off.</p>
-          </div>
-          <div className="home-workspace-actions">
-            <Link className="button button-outline" to="/report?status=lost">
-              <Search size={16} /> Report lost
-            </Link>
-            <Link className="button button-primary" to="/report?status=found">
-              <Plus size={16} /> Report found
-            </Link>
-          </div>
+        <section className="home-hero peel-surface" aria-label="Community search and overview">
+          <section className="home-workspace-heading" aria-labelledby="home-title">
+            <div>
+              <span className="eyebrow"><span className="live-dot" /> Community workspace</span>
+              <h1 id="home-title">{greetingName ? `Welcome back, ${greetingName}.` : 'Find it. Bring it home.'}</h1>
+              <p>Search local reports, share a find, or pick up where you left off.</p>
+            </div>
+            <div className="home-workspace-actions">
+              <Link className="button button-outline" to="/report?status=lost">
+                <Search size={16} /> Report lost
+              </Link>
+              <Link className="button button-primary" to="/report?status=found">
+                <Plus size={16} /> Report found
+              </Link>
+            </div>
+          </section>
+
+          <section className="home-search-panel" aria-label="Search reports">
+            <SearchBar />
+            <div className="home-search-hint">
+              <span><Check size={14} /> Search by item, place, color, or brand</span>
+              <Link to="/browse">Advanced filters <ArrowRight size={14} /></Link>
+            </div>
+          </section>
+
+          <section className="home-metrics" aria-label="Community overview">
+            {metrics.map(({ label, value, icon: Icon, to }) => (
+              <Link className="home-metric-card" key={label} to={to}>
+                <span className="home-metric-icon"><Icon size={17} /></span>
+                <span className="home-metric-copy"><small>{label}</small><strong>{value}</strong></span>
+                <ArrowUpRight aria-hidden="true" className="home-metric-arrow" size={15} />
+              </Link>
+            ))}
+          </section>
         </section>
 
-        <section className="home-search-panel" aria-label="Search reports">
-          <SearchBar />
-          <div className="home-search-hint">
-            <span><Check size={14} /> Search by item, place, color, or brand</span>
-            <Link to="/browse">Advanced filters <ArrowRight size={14} /></Link>
-          </div>
-        </section>
-
-        <section className="home-metrics" aria-label="Community overview">
-          {metrics.map(({ label, value, icon: Icon, to }) => (
-            <Link className="home-metric-card" key={label} to={to}>
-              <span className="home-metric-icon"><Icon size={17} /></span>
-              <span className="home-metric-copy"><small>{label}</small><strong>{value}</strong></span>
-              <ArrowUpRight aria-hidden="true" className="home-metric-arrow" size={15} />
-            </Link>
-          ))}
-        </section>
-
-        <section className="home-quick-launch" aria-labelledby="quick-launch-title">
+        <section className="home-quick-launch peel-surface" aria-labelledby="quick-launch-title">
           <div className="home-section-heading">
             <div><span className="eyebrow">Jump back in</span><h2 id="quick-launch-title">Quick launch</h2></div>
             <Link className="text-link" to="/browse">Browse all <ArrowRight size={15} /></Link>
@@ -123,7 +125,7 @@ function HomePage() {
           </div>
         </section>
 
-        <section className="home-recent-activity" aria-labelledby="recent-activity-title">
+        <section className="home-recent-activity peel-surface" aria-labelledby="recent-activity-title">
           <div className="home-section-heading">
             <div><span className="eyebrow">Fresh from the community</span><h2 id="recent-activity-title">Recent activity</h2></div>
             <Link className="text-link" to="/browse">See all reports <ArrowRight size={15} /></Link>

@@ -1,10 +1,31 @@
-import { ArrowUpRight, MapPin } from 'lucide-react'
+import { ArrowUpRight, MapPin, Share2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import MatchConfidence from './MatchConfidence.jsx'
 import SaveItemButton from './SaveItemButton.jsx'
+import { useToast } from '../hooks/useToast.js'
 import { formatDate } from '../utils/format.js'
 
 function ItemCard({ item, match, distanceKm = null }) {
+  const toast = useToast()
+
+  async function shareItem() {
+    const url = `${window.location.origin}/item/${encodeURIComponent(item.id)}`
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: item.title, text: `FoundIt report: ${item.title}`, url })
+        toast.success('Report shared.')
+        return
+      }
+      if (!navigator.clipboard?.writeText) throw new Error('Clipboard access is not available.')
+      await navigator.clipboard.writeText(url)
+      toast.success('Report link copied to clipboard.')
+    } catch (shareError) {
+      if (shareError?.name === 'AbortError') return
+      console.error('Unable to share this FoundIt report.', shareError)
+      toast.error('Could not share the report. Copy its address from your browser to share it.')
+    }
+  }
+
   return (
     <article className="item-card">
       <Link className="item-card-image-link" to={`/item/${item.id}`} aria-label={`View ${item.title}`}>
@@ -13,6 +34,14 @@ function ItemCard({ item, match, distanceKm = null }) {
         <span className="card-arrow" aria-hidden="true"><ArrowUpRight size={17} /></span>
       </Link>
       <SaveItemButton className="item-card-save" itemId={item.id} itemTitle={item.title} />
+      <button
+        aria-label={`Share ${item.title}`}
+        className="save-item-button item-card-share"
+        onClick={shareItem}
+        type="button"
+      >
+        <Share2 aria-hidden="true" size={16} />
+      </button>
       <div className="item-card-body">
         <div className="item-card-meta"><span>{item.category}</span><span>{formatDate(item.date)}</span></div>
         <h3><Link to={`/item/${item.id}`}>{item.title}</Link></h3>

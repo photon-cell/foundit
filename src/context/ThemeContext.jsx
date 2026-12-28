@@ -3,12 +3,13 @@ import { useToast } from '../hooks/useToast.js'
 import { ThemeContext } from './themeContext.js'
 
 const STORAGE_KEY = 'foundit-theme'
-const THEME_COLORS = { light: '#f5f7fc', dark: '#0a1020' }
+const THEME_COLORS = { light: '#e9ecf8', dark: '#0c1026' }
 
 function getStoredPreference() {
   try {
     const stored = window.localStorage.getItem(STORAGE_KEY)
-    return stored === 'light' || stored === 'dark' ? stored : 'system'
+    if (stored === 'system') return 'system'
+    return stored === 'light' || stored === 'dark' ? stored : 'light'
   } catch {
     return 'system'
   }
@@ -42,11 +43,7 @@ export function ThemeProvider({ children }) {
     }
 
     try {
-      if (nextPreference === 'system') {
-        window.localStorage.removeItem(STORAGE_KEY)
-      } else {
-        window.localStorage.setItem(STORAGE_KEY, nextPreference)
-      }
+      window.localStorage.setItem(STORAGE_KEY, nextPreference)
     } catch (storageError) {
       console.error('Unable to persist the theme preference.', storageError)
       showError('Theme changed for this tab, but could not be saved.')
