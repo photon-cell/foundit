@@ -27,12 +27,20 @@
   --warning: #fbbf24;
   --danger: #fb7185;
   --gradient: linear-gradient(112deg, #9b68ff 4%, #7165f7 55%, #4d8eff 100%);
+  --glass-bg: linear-gradient(145deg, rgba(20, 27, 44, 0.72), rgba(12, 17, 29, 0.78));
+  --glass-bg-hover: linear-gradient(145deg, rgba(26, 35, 56, 0.84), rgba(16, 22, 37, 0.88));
+  --glass-border: rgba(168, 182, 210, 0.14);
+  --glass-border-hover: rgba(167, 139, 250, 0.38);
+  --shadow-elevated: 0 20px 52px rgba(2, 6, 18, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --shadow-glow: 0 14px 36px rgba(122, 92, 246, 0.28);
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
   --content-width: 1160px;
 }
 
 * { box-sizing: border-box; }
 html { min-width: 0; scroll-behavior: smooth; }
-body { margin: 0; min-width: 0; min-height: 100vh; background: var(--bg); }
+body { margin: 0; min-width: 0; min-height: 100vh; background: var(--bg); overflow-x: clip; }
 body, button, input, select, textarea { font-family: inherit; }
 button, input, select, textarea { font-size: inherit; }
 button { color: inherit; }
