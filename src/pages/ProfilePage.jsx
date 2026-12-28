@@ -67,14 +67,19 @@ function ProfilePage() {
     <title>Profile — FoundIt</title>
     <section className="container profile-page">
       <div className="breadcrumb"><Link to="/">Home</Link><span>/</span><span>Profile</span></div>
-      <div className="profile-page-heading"><span className="eyebrow">Your account</span><h1>Profile &amp; settings</h1><p>Set how you appear to the FoundIt community and manage account access.</p></div>
+      <div className="profile-hero">
+        <div className="profile-page-heading"><span className="eyebrow">Your account</span><h1>Profile &amp; settings</h1><p>Set how you appear to the FoundIt community and manage account access.</p></div>
+        <div className="profile-hero-preview">
+          <span className="avatar profile-avatar profile-custom-avatar" style={{ '--profile-avatar-color': selectedColor.color }}>{initials}</span>
+          <div className="profile-hero-copy"><span>Community profile preview</span><strong>{fullName.trim() || 'Your name'}</strong><small>{bio.trim() || 'Your introduction will appear here.'}</small></div>
+        </div>
+      </div>
       {notice && <p className="profile-feedback profile-feedback-success" role="status"><Check size={16} />{notice}</p>}
       {error && <p className="profile-feedback profile-feedback-error" role="alert">{error}</p>}
       <div className="profile-layout">
         <main className="profile-settings-main">
           <form className="profile-panel" onSubmit={saveProfile}>
             <div className="profile-panel-heading"><span className="profile-panel-icon"><UserRound size={18} /></span><div><h2>Community profile</h2><p>These details help people recognize you in reports and conversations.</p></div></div>
-            <div className="profile-preview"><span className="avatar profile-avatar profile-custom-avatar" style={{ '--profile-avatar-color': selectedColor.color }}>{initials}</span><div><strong>{fullName.trim() || 'Your name'}</strong><small>{user.email}</small></div></div>
             <label className="form-field"><span>Display name <b>*</b></span><input autoComplete="name" maxLength="80" onChange={(event) => setFullName(event.target.value)} required value={fullName} /></label>
             <label className="form-field"><span>About you</span><textarea maxLength="240" onChange={(event) => setBio(event.target.value)} placeholder="A short introduction for your community profile" rows="3" value={bio} /><small>{bio.length}/240</small></label>
             <label className="form-field"><span>Community or area</span><input autoComplete="address-level2" maxLength="80" onChange={(event) => setLocation(event.target.value)} placeholder="For example, North Campus" value={location} /><small><MapPin size={12} /> This is optional. Avoid sharing a home address.</small></label>
