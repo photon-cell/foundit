@@ -4,19 +4,28 @@ import { useToast } from '../hooks/useToast.js'
 import {
   createSavedSearch as createSavedSearchRecord,
   deleteSavedSearch as deleteSavedSearchRecord,
-  fetchSavedItemIds,
   fetchSavedSearches,
-  removeSavedItem,
-  saveItem,
 } from '../services/savedFeaturesService.js'
+import { readSavedItemIds, writeSavedItemIds } from '../utils/savedFeatures.js'
 import { SavedFeaturesContext } from './savedFeaturesContext.js'
 
-const EMPTY_DATA = { userId: '', savedItemIds: [], savedSearches: [], error: '' }
+const EMPTY_DATA = { userId: '', savedSearches: [], error: '' }
+
+function getLocalSavedItems(userId) {
+  if (!userId) return { ids: [], error: '' }
+  try {
+    return { ids: readSavedItemIds(window.localStorage, userId), error: '' }
+  } catch (error) {
+    const message = 'Saved reports could not be read from this browser.'
+    console.error(message, error)
+    return { ids: [], error: message }
+  }
+}
 
 function getSetupMessage(error) {
   const message = error?.message || 'Unable to load saved features.'
-  if (error?.code === '42P01' || error?.code === 'PGRST205' || message.toLowerCase().includes('saved_items') || message.toLowerCase().includes('saved_searches')) {
-    return `Saved reports and searches are not set up yet. Run supabase/schema.sql in your Supabase SQL Editor. (${message})`
+  if (error?.code === '42P01' || error?.code === 'PGRST205' || message.toLowerCase().includes('saved_searches')) {
+    return `Saved search alerts are not set up yet. Run supabase/schema.sql in your Supabase SQL Editor. (${message})`
   }
   return message
 }
@@ -24,22 +33,34 @@ function getSetupMessage(error) {
 export function SavedFeaturesProvider({ children }) {
   const { user, loading: authLoading } = useAuth()
   const { error: showError } = useToast()
+  const [localSavedItems, setLocalSavedItems] = useState({ userId: '', ids: [], error: '' })
   const [data, setData] = useState(EMPTY_DATA)
+  const userId = user?.id || ''
+  const storedSavedItems = useMemo(() => getLocalSavedItems(userId), [userId])
+  const savedItemIds = useMemo(
+    () => userId
+      ? localSavedItems.userId === userId ? localSavedItems.ids : storedSavedItems.ids
+      : [],
+    [localSavedItems, storedSavedItems, userId],
+  )
+  const savedItemsError = userId && localSavedItems.userId === userId
+    ? localSavedItems.error
+    : storedSavedItems.error
 
   useEffect(() => {
     if (authLoading) return undefined
     if (!user?.id) return undefined
 
     let active = true
-    Promise.all([fetchSavedItemIds(user), fetchSavedSearches(user)])
-      .then(([savedItemIds, savedSearches]) => {
-        if (active) setData({ userId: user.id, savedItemIds, savedSearches, error: '' })
+    fetchSavedSearches(user)
+      .then((savedSearches) => {
+        if (active) setData({ userId: user.id, savedSearches, error: '' })
       })
       .catch((error) => {
         if (!active) return
         const message = getSetupMessage(error)
         console.error('Unable to load saved FoundIt features.', error)
-        setData({ userId: user.id, savedItemIds: [], savedSearches: [], error: message })
+        setData({ userId: user.id, savedSearches: [], error: message })
         showError(message)
       })
 
@@ -47,21 +68,16 @@ export function SavedFeaturesProvider({ children }) {
   }, [authLoading, showError, user])
 
   const toggleSavedItem = useCallback(async (itemId) => {
-    if (!user?.id || data.userId !== user.id) throw new Error('Sign in before saving a report.')
-    const isSaved = data.savedItemIds.includes(itemId)
-    if (isSaved) {
-      await removeSavedItem(user, itemId)
-      setData((current) => current.userId === user.id
-        ? { ...current, savedItemIds: current.savedItemIds.filter((id) => id !== itemId) }
-        : current)
-      return false
-    }
-    await saveItem(user, itemId)
-    setData((current) => current.userId === user.id
-      ? { ...current, savedItemIds: [itemId, ...current.savedItemIds] }
-      : current)
-    return true
-  }, [data.savedItemIds, data.userId, user])
+    if (!userId) throw new Error('Sign in before saving a report.')
+    if (savedItemsError) throw new Error(savedItemsError)
+    const isSaved = savedItemIds.includes(itemId)
+    const nextIds = isSaved
+      ? savedItemIds.filter((id) => id !== itemId)
+      : [itemId, ...savedItemIds]
+    const storedIds = writeSavedItemIds(window.localStorage, userId, nextIds)
+    setLocalSavedItems({ userId, ids: storedIds, error: '' })
+    return !isSaved
+  }, [savedItemIds, savedItemsError, userId])
 
   const createSavedSearch = useCallback(async (search) => {
     if (!user?.id || data.userId !== user.id) throw new Error('Sign in before saving a search.')
@@ -81,14 +97,14 @@ export function SavedFeaturesProvider({ children }) {
   }, [data.userId, user])
 
   const value = useMemo(() => ({
-    savedItemIds: data.userId === user?.id ? data.savedItemIds : [],
+    savedItemIds,
     savedSearches: data.userId === user?.id ? data.savedSearches : [],
-    error: data.userId === user?.id ? data.error : '',
+    error: savedItemsError || (data.userId === user?.id ? data.error : ''),
     loading: authLoading || Boolean(user?.id && data.userId !== user.id),
     toggleSavedItem,
     createSavedSearch,
     removeSavedSearch,
-  }), [authLoading, createSavedSearch, data, removeSavedSearch, toggleSavedItem, user?.id])
+  }), [authLoading, createSavedSearch, data, removeSavedSearch, savedItemIds, savedItemsError, toggleSavedItem, user?.id])
 
   return <SavedFeaturesContext.Provider value={value}>{children}</SavedFeaturesContext.Provider>
 }

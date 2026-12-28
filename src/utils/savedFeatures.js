@@ -2,6 +2,7 @@ import { filterItems } from './format.js'
 
 export const RECENT_ITEMS_STORAGE_KEY = 'foundit.recent-item-ids'
 export const RECENT_ITEMS_LIMIT = 12
+const SAVED_ITEMS_STORAGE_PREFIX = 'foundit.saved-item-ids'
 
 const SEARCH_STATUSES = new Set(['all', 'lost', 'found'])
 const SEARCH_SORTS = new Set(['newest', 'oldest', 'title'])
@@ -75,4 +76,23 @@ export function readRecentItemIds(storage) {
 
 export function writeRecentItemIds(storage, itemIds) {
   storage.setItem(RECENT_ITEMS_STORAGE_KEY, JSON.stringify(itemIds))
+}
+
+export function parseSavedItemIds(serializedIds) {
+  const ids = JSON.parse(serializedIds)
+  if (!Array.isArray(ids)) throw new Error('Saved reports must be a list.')
+  return [...new Set(ids.filter((id) => typeof id === 'string' && id.trim()))]
+}
+
+export function readSavedItemIds(storage, userId) {
+  if (typeof userId !== 'string' || !userId) throw new Error('A signed-in user is required to read saved reports.')
+  const serializedIds = storage.getItem(`${SAVED_ITEMS_STORAGE_PREFIX}.${userId}`)
+  return serializedIds ? parseSavedItemIds(serializedIds) : []
+}
+
+export function writeSavedItemIds(storage, userId, itemIds) {
+  if (typeof userId !== 'string' || !userId) throw new Error('A signed-in user is required to save reports.')
+  const ids = [...new Set(itemIds.filter((id) => typeof id === 'string' && id.trim()))]
+  storage.setItem(`${SAVED_ITEMS_STORAGE_PREFIX}.${userId}`, JSON.stringify(ids))
+  return ids
 }

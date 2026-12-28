@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, CalendarDays, Heart, MapPin, MessageCircle, ShieldCheck } from 'lucide-react'
+import { ArrowLeft, ArrowRight, CalendarDays, Heart, MapPin, MessageCircle, Share2, ShieldCheck } from 'lucide-react'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import ItemCard from '../components/ItemCard.jsx'
@@ -75,6 +75,34 @@ function ItemDetailsPage() {
     }
   }
 
+  async function handleShare() {
+    const shareData = {
+      title: item.title,
+      text: `FoundIt report: ${item.title}`,
+      url: window.location.href,
+    }
+
+    if (navigator.share) {
+      try {
+        await navigator.share(shareData)
+        toast.success('Report shared.')
+        return
+      } catch (shareError) {
+        if (shareError?.name === 'AbortError') return
+        console.warn('Native sharing is unavailable; trying the clipboard instead.', shareError)
+      }
+    }
+
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('Clipboard access is not available.')
+      await navigator.clipboard.writeText(shareData.url)
+      toast.success('Report link copied to clipboard.')
+    } catch (clipboardError) {
+      console.error('Unable to share or copy this FoundIt report.', clipboardError)
+      toast.error('Could not share the report. Copy its address from your browser to share it.')
+    }
+  }
+
   if (loading) {
     return <><title>Loading report — FoundIt</title><DetailSkeleton /></>
   }
@@ -120,7 +148,7 @@ function ItemDetailsPage() {
         <section className="detail-layout">
           <div className="detail-image-frame">
             <img src={item.image || '/item-placeholder.svg'} alt={item.title} onError={(event) => { event.currentTarget.src = '/item-placeholder.svg' }} />
-            <div className="detail-image-label"><StatusBadge status={item.status} /><span>Report #{item.id.toUpperCase()}</span></div>
+            <div className="detail-image-label"><StatusBadge isResolved={item.isResolved} status={item.status} /><span>Report #{item.id.toUpperCase()}</span></div>
           </div>
           <div className="detail-information">
             <div className="detail-kicker">{item.category}<span className="detail-kicker-dot" /> {item.color}</div>
@@ -181,8 +209,16 @@ function ItemDetailsPage() {
             <div className="detail-actions">
               <SaveItemButton className="button button-outline" itemId={item.id} itemTitle={item.title} showLabel />
               <Link className="button button-outline" to="/report"><Heart size={17} /> Report a match</Link>
+              <button className="button button-outline" onClick={handleShare} type="button"><Share2 size={17} /> Share</button>
             </div>
-            <p className="safety-note"><ShieldCheck size={15} /> Meet in a public place and keep personal details private.</p>
+            <aside className="safe-recovery-card" aria-label="Safe recovery tips">
+              <div className="safe-recovery-heading"><ShieldCheck size={17} /><strong>Safe recovery tips</strong></div>
+              <ul>
+                <li>Arrange handoffs in a busy, public place.</li>
+                <li>Ask for a private proof detail, such as a hidden mark or contents.</li>
+                <li>Never share passwords, verification codes, or payment details.</li>
+              </ul>
+            </aside>
             {isOwned && <Link className="text-link" to={`/report?edit=${encodeURIComponent(item.id)}`}>Edit your report <ArrowRight size={15} /></Link>}
           </div>
         </section>

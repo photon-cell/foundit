@@ -1,23 +1,28 @@
 import {
-  ArrowDownRight,
   ArrowRight,
   ArrowUpRight,
   Backpack,
+  Bookmark,
   Camera,
   Check,
-  Heart,
   KeyRound,
   MapPin,
+  MessageCircle,
   PawPrint,
+  Plus,
+  Search,
   ShieldCheck,
-  Sparkles,
   Watch,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import ItemCard from '../components/ItemCard.jsx'
 import SearchBar from '../components/SearchBar.jsx'
 import { ItemGridSkeleton } from '../components/Skeletons.jsx'
+import { useAuth } from '../hooks/useAuth.js'
 import { useItems } from '../hooks/useItems.js'
+import { useNotifications } from '../hooks/useNotifications.js'
+import { useSavedFeatures } from '../hooks/useSavedFeatures.js'
+import { hasValidCoordinates } from '../utils/geo.js'
 
 const categoryLinks = [
   { name: 'Electronics', icon: Camera },
@@ -27,133 +32,120 @@ const categoryLinks = [
   { name: 'Pets', icon: PawPrint },
 ]
 
+function getItemTimestamp(item) {
+  const timestamp = new Date(item.createdAt || item.date || '').getTime()
+  return Number.isNaN(timestamp) ? 0 : timestamp
+}
+
 function HomePage() {
+  const { user } = useAuth()
   const { items, loading, error, refreshItems } = useItems()
+  const { savedItemIds, loading: savedFeaturesLoading } = useSavedFeatures()
+  const { notifications } = useNotifications()
+  const activeItems = items.filter((item) => !item.isResolved)
+  const pinnedItems = activeItems.filter((item) => hasValidCoordinates(item.latitude, item.longitude))
+  const unreadMessages = notifications.filter(
+    (entry) => !entry.read && entry.title.toLowerCase().startsWith('new message'),
+  ).length
   const recentItems = [...items]
     .filter((item) => !item.isResolved)
-    .sort((a, b) => b.date.localeCompare(a.date))
+    .sort((first, second) => getItemTimestamp(second) - getItemTimestamp(first))
     .slice(0, 4)
+  const greetingName = user?.user_metadata?.full_name?.trim().split(/\s+/)[0]
+  const metrics = [
+    { label: 'Active reports', value: loading ? '—' : activeItems.length, icon: Search, to: '/browse?hideResolved=true' },
+    { label: 'Map pins', value: loading ? '—' : pinnedItems.length, icon: MapPin, to: '/browse?pinned=true' },
+    { label: 'Saved items', value: savedFeaturesLoading ? '—' : savedItemIds.length, icon: Bookmark, to: '/browse?saved=true' },
+    { label: 'Unread messages', value: unreadMessages, icon: MessageCircle, to: user ? '/messages' : '/auth' },
+  ]
 
   return (
     <>
-      <title>FoundIt — Let’s bring it home</title>
-      <section className="hero-section">
-        <div className="hero-glow" aria-hidden="true" />
-        <div className="container hero-inner">
-          <div className="hero-copy">
-            <div className="eyebrow"><span className="live-dot" /> A kinder way to find what’s lost</div>
-            <h1>Lost something?<br /><span>Let’s bring it home.</span></h1>
-            <p className="hero-subtitle">A little help goes a long way. Find your things, return what you find, and make someone’s day.</p>
-            <SearchBar />
-            <div className="hero-trust">
-              <div className="avatar-stack" aria-label="Community members">
-                <span className="avatar avatar-photo photo-one">A</span>
-                <span className="avatar avatar-photo photo-two">N</span>
-                <span className="avatar avatar-photo photo-three">M</span>
-                <span className="avatar avatar-more">+</span>
-              </div>
-              <span><strong>Every little act</strong> helps someone find their way home</span>
-            </div>
+      <title>FoundIt — Your community hub</title>
+      <div className="container home-workspace">
+        <section className="home-workspace-heading" aria-labelledby="home-title">
+          <div>
+            <span className="eyebrow"><span className="live-dot" /> Community workspace</span>
+            <h1 id="home-title">{greetingName ? `Welcome back, ${greetingName}.` : 'Find it. Bring it home.'}</h1>
+            <p>Search local reports, share a find, or pick up where you left off.</p>
           </div>
-          <div className="hero-visual">
-            <div className="hero-image-wrap">
-              <img
-                src="https://images.unsplash.com/photo-1530789253388-582c481c54b0?auto=format&fit=crop&w=1100&q=88"
-                alt="A hiker looking across a Himalayan mountain valley"
-              />
-              <div className="image-gradient" />
-              <div className="hero-photo-caption"><MapPin size={15} /> Somewhere in Nepal <span>27.7172° N</span></div>
-            </div>
-            <div className="floating-note found-note">
-              <span className="note-icon note-green"><Check size={17} /></span>
-              <span><strong>Back together</strong><small>A backpack found in Shivapuri</small></span>
-              <span className="note-sparkle"><Sparkles size={15} /></span>
-            </div>
-            <div className="floating-note community-note">
-              <span className="community-emoji">💜</span>
-              <span><strong>Good things happen here</strong><small>One kind act at a time</small></span>
-            </div>
-            <span className="visual-orbit orbit-one" aria-hidden="true" />
-            <span className="visual-orbit orbit-two" aria-hidden="true" />
+          <div className="home-workspace-actions">
+            <Link className="button button-outline" to="/report?status=lost">
+              <Search size={16} /> Report lost
+            </Link>
+            <Link className="button button-primary" to="/report?status=found">
+              <Plus size={16} /> Report found
+            </Link>
           </div>
-        </div>
-        <div className="container hero-bottom">
-          <span>START WITH WHAT YOU KNOW</span>
-          <ArrowDownRight size={17} />
-        </div>
-      </section>
+        </section>
 
-      <section className="category-section section-pad">
-        <div className="container">
-          <div className="section-heading category-heading">
-            <div><span className="eyebrow">Find your way</span><h2>What are you looking for?</h2></div>
-            <Link className="text-link" to="/browse">Explore all items <ArrowRight size={16} /></Link>
+        <section className="home-search-panel" aria-label="Search reports">
+          <SearchBar />
+          <div className="home-search-hint">
+            <span><Check size={14} /> Search by item, place, color, or brand</span>
+            <Link to="/browse">Advanced filters <ArrowRight size={14} /></Link>
           </div>
-          <div className="category-grid">
-            {categoryLinks.map(({ name, icon: Icon }, index) => (
-              <Link className="category-card" key={name} to={`/browse?category=${encodeURIComponent(name)}`}>
-                <span className={`category-icon category-icon-${index}`}><Icon size={21} strokeWidth={1.7} /></span>
-                <span>{name}</span><ArrowUpRight size={15} className="category-arrow" />
+        </section>
+
+        <section className="home-metrics" aria-label="Community overview">
+          {metrics.map(({ label, value, icon: Icon, to }) => (
+            <Link className="home-metric-card" key={label} to={to}>
+              <span className="home-metric-icon"><Icon size={17} /></span>
+              <span className="home-metric-copy"><small>{label}</small><strong>{value}</strong></span>
+              <ArrowUpRight aria-hidden="true" className="home-metric-arrow" size={15} />
+            </Link>
+          ))}
+        </section>
+
+        <section className="home-quick-launch" aria-labelledby="quick-launch-title">
+          <div className="home-section-heading">
+            <div><span className="eyebrow">Jump back in</span><h2 id="quick-launch-title">Quick launch</h2></div>
+            <Link className="text-link" to="/browse">Browse all <ArrowRight size={15} /></Link>
+          </div>
+          <div className="home-category-grid">
+            {categoryLinks.map(({ name, icon: Icon }) => (
+              <Link className="home-category-tile" key={name} to={`/browse?category=${encodeURIComponent(name)}`}>
+                <span><Icon size={18} /></span>
+                <strong>{name}</strong>
+                <ArrowUpRight aria-hidden="true" size={14} />
               </Link>
             ))}
-          </div>
-          <div className="lost-found-banners">
-            <Link className="lost-found-banner lost-banner" to="/browse?status=lost">
-              <span className="banner-icon"><Heart size={19} /></span>
-              <span><small>Missing something?</small><strong>Browse lost items</strong></span>
-              <ArrowUpRight size={17} />
-            </Link>
-            <Link className="lost-found-banner found-banner" to="/browse?status=found">
-              <span className="banner-icon"><ShieldCheck size={19} /></span>
-              <span><small>Found something?</small><strong>Browse found items</strong></span>
-              <ArrowUpRight size={17} />
+            <Link className="home-category-tile home-category-tile-map" to="/browse?pinned=true">
+              <span><MapPin size={18} /></span>
+              <strong>Map view</strong>
+              <ArrowUpRight aria-hidden="true" size={14} />
             </Link>
           </div>
-        </div>
-      </section>
+          <div className="home-status-shortcuts">
+            <Link to="/browse?status=lost"><span className="home-status-dot lost" /> Lost reports <ArrowRight size={14} /></Link>
+            <Link to="/browse?status=found"><span className="home-status-dot found" /> Found reports <ArrowRight size={14} /></Link>
+            <Link to="/dashboard"><ShieldCheck size={15} /> My dashboard <ArrowRight size={14} /></Link>
+          </div>
+        </section>
 
-      <section className="recent-section section-pad">
-        <div className="container">
-          <div className="section-heading">
-            <div><span className="eyebrow">A little hope, every day</span><h2>Recently reported</h2><p>Reports shared by communities across Nepal.</p></div>
-            <Link className="button button-outline" to="/browse">See all reports <ArrowRight size={16} /></Link>
+        <section className="home-recent-activity" aria-labelledby="recent-activity-title">
+          <div className="home-section-heading">
+            <div><span className="eyebrow">Fresh from the community</span><h2 id="recent-activity-title">Recent activity</h2></div>
+            <Link className="text-link" to="/browse">See all reports <ArrowRight size={15} /></Link>
           </div>
           {loading ? <ItemGridSkeleton count={4} /> : error ? (
-            <div className="data-message data-error" role="alert"><span>{error}</span><button className="button button-outline" onClick={refreshItems} type="button">Try again</button></div>
+            <div className="data-message data-error" role="alert">
+              <span>{error}</span>
+              <button className="button button-outline" onClick={refreshItems} type="button">Try again</button>
+            </div>
           ) : recentItems.length ? (
-            <div className="item-grid">{recentItems.map((item) => <ItemCard item={item} key={item.id} />)}</div>
-          ) : <p className="data-message">No reports have been shared yet.</p>}
-        </div>
-      </section>
-
-      <section className="how-section section-pad">
-        <div className="container how-layout">
-          <div className="how-intro">
-            <span className="eyebrow">Simple by design</span>
-            <h2>It takes a community<br />to find a way back.</h2>
-            <p>Little moments of looking out for each other can make a big difference. Here’s how FoundIt helps.</p>
-            <Link to="/report" className="text-link">Be someone's good news <ArrowRight size={16} /></Link>
-          </div>
-          <div className="steps-list">
-            <article className="step-card"><span className="step-number">01</span><span className="step-icon"><Camera size={19} /></span><div><h3>Share what’s missing</h3><p>Add a few details and a photo. Someone nearby might have seen it.</p></div><ArrowUpRight size={17} /></article>
-            <article className="step-card"><span className="step-number">02</span><span className="step-icon"><Sparkles size={19} /></span><div><h3>Explore and connect</h3><p>Browse community reports and look for the little details that match.</p></div><ArrowUpRight size={17} /></article>
-            <article className="step-card"><span className="step-number">03</span><span className="step-icon"><Heart size={19} /></span><div><h3>Make someone’s day</h3><p>Arrange a safe handover and help a treasured thing find its way home.</p></div><ArrowUpRight size={17} /></article>
-          </div>
-        </div>
-      </section>
-
-      <section className="home-cta-section">
-        <div className="container">
-          <div className="home-cta">
-            <div className="cta-stars" aria-hidden="true"><Sparkles size={23} /><span /><span /></div>
-            <span className="eyebrow">Every report gives hope</span>
-            <h2>Someone out there<br />can help you find it.</h2>
-            <p>It only takes a minute to tell the community what’s missing.</p>
-            <Link className="button button-light" to="/report">Share a report <ArrowRight size={17} /></Link>
-            <div className="cta-location"><MapPin size={14} /> Starting in Nepal, open to everyone</div>
-          </div>
-        </div>
-      </section>
+            <div className="item-grid home-recent-grid">
+              {recentItems.map((item) => <ItemCard item={item} key={item.id} />)}
+            </div>
+          ) : (
+            <div className="home-empty-activity">
+              <span><MapPin size={19} /></span>
+              <div><strong>No reports yet</strong><p>Be the first to share a lost or found item with your community.</p></div>
+              <Link className="button button-primary button-small" to="/report">Create report</Link>
+            </div>
+          )}
+        </section>
+      </div>
     </>
   )
 }

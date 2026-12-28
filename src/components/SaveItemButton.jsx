@@ -9,7 +9,7 @@ function SaveItemButton({ itemId, itemTitle, className = '', showLabel = false }
   const { user } = useAuth()
   const location = useLocation()
   const toast = useToast()
-  const { savedItemIds, loading, toggleSavedItem } = useSavedFeatures()
+  const { savedItemIds, toggleSavedItem } = useSavedFeatures()
   const [saving, setSaving] = useState(false)
   const isSaved = savedItemIds.includes(itemId)
   const label = isSaved ? `Remove ${itemTitle} from saved reports` : `Save ${itemTitle}`
@@ -47,7 +47,7 @@ function SaveItemButton({ itemId, itemTitle, className = '', showLabel = false }
       aria-label={label}
       aria-pressed={isSaved}
       className={classes}
-      disabled={loading || saving}
+      disabled={saving}
       onClick={handleToggle}
       title={label}
       type="button"

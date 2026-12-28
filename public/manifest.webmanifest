@@ -3,8 +3,9 @@
   "short_name": "FoundIt",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#080a12",
-  "theme_color": "#080a12",
+  "display_override": ["standalone", "minimal-ui"],
+  "background_color": "#0a1020",
+  "theme_color": "#0a1020",
   "icons": [
     {
       "src": "/foundit-icon.svg",

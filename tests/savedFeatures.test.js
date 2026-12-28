@@ -4,7 +4,10 @@ import {
   addRecentItemId,
   buildSavedSearchUrl,
   matchesSavedSearch,
+  parseSavedItemIds,
   parseRecentItemIds,
+  readSavedItemIds,
+  writeSavedItemIds,
 } from '../src/utils/savedFeatures.js'
 
 test('recent report history moves a viewed report to the front and enforces the limit', () => {
@@ -42,4 +45,18 @@ test('saved search URLs preserve normalized filters', () => {
     buildSavedSearchUrl({ q: 'blue bag', status: 'found', category: 'Bags', hideResolved: true, sort: 'oldest' }),
     '/browse?q=blue+bag&status=found&category=Bags&hideResolved=true&sort=oldest',
   )
+})
+
+test('saved report IDs are stored separately per user and normalized', () => {
+  const values = new Map()
+  const storage = {
+    getItem: (key) => values.get(key) || null,
+    setItem: (key, value) => values.set(key, value),
+  }
+
+  assert.deepEqual(writeSavedItemIds(storage, 'user-a', ['report-1', 'report-1', '']), ['report-1'])
+  assert.deepEqual(readSavedItemIds(storage, 'user-a'), ['report-1'])
+  assert.deepEqual(readSavedItemIds(storage, 'user-b'), [])
+  assert.deepEqual(parseSavedItemIds('["report-2", 7, "report-2"]'), ['report-2'])
+  assert.throws(() => parseSavedItemIds('{"id":"report-1"}'), /must be a list/)
 })

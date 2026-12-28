@@ -142,7 +142,7 @@ function DashboardPage() {
               <div className="dashboard-library-grid">
                 <section className="dashboard-library-group">
                   <h3><BookmarkCheck size={16} /> Saved reports <span className="heading-count">{savedReports.length}</span></h3>
-                  {savedFeaturesLoading ? <p className="dashboard-library-empty" role="status">Loading saved reports…</p> : savedReports.length ? (
+                  {savedReports.length ? (
                     <div className="item-grid dashboard-library-items">{savedReports.map((item) => <ItemCard item={item} key={item.id} />)}</div>
                   ) : (
                     <div className="dashboard-library-empty"><p>Save reports you want to come back to.</p><Link className="text-link" to="/browse">Explore reports <ArrowRight size={14} /></Link></div>

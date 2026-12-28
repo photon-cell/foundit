@@ -1,11 +1,64 @@
 import { ArrowLeft, ArrowRight, CalendarDays, Check, ImagePlus, MapPin, ShieldCheck, Upload, X } from 'lucide-react'
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useToast } from '../hooks/useToast.js'
 import { categories } from '../data/items.js'
 import { useItems } from '../hooks/useItems.js'
 
 const LocationMap = lazy(() => import('../components/LocationMap.jsx'))
+
+const reportTemplates = [
+  {
+    id: 'wallet',
+    label: 'Wallet / ID',
+    category: 'Documents',
+    title: 'Wallet or ID card',
+    titlePlaceholder: 'e.g. Brown leather wallet',
+    colorPlaceholder: 'e.g. Brown with a silver clasp',
+    descriptionPlaceholder: 'Mention material, a distinctive mark, and where it was last seen. Never list an ID or card number.',
+    brandPlaceholder: 'e.g. Fossil',
+  },
+  {
+    id: 'keys',
+    label: 'Keys',
+    category: 'Accessories',
+    title: 'Set of keys',
+    titlePlaceholder: 'e.g. Three keys on a red keyring',
+    colorPlaceholder: 'Describe the keyring or tag',
+    descriptionPlaceholder: 'Describe the keyring, number of keys, and approximate location. Keep any identifying key tag details private.',
+    brandPlaceholder: 'Optional',
+  },
+  {
+    id: 'phone',
+    label: 'Phone / Tech',
+    category: 'Electronics',
+    title: 'Phone or device',
+    titlePlaceholder: 'e.g. Black smartphone in a clear case',
+    colorPlaceholder: 'Include the case color',
+    descriptionPlaceholder: 'Include the case, visible marks, or accessories. Do not include passcodes, serial numbers, or account details.',
+    brandPlaceholder: 'e.g. Apple',
+  },
+  {
+    id: 'backpack',
+    label: 'Backpack',
+    category: 'Bags & luggage',
+    title: 'Backpack',
+    titlePlaceholder: 'e.g. Green canvas backpack',
+    colorPlaceholder: 'e.g. Green with orange straps',
+    descriptionPlaceholder: 'Describe the shape, material, patches, or other visible features. Keep contents private for verification.',
+    brandPlaceholder: 'e.g. Osprey',
+  },
+  {
+    id: 'pet',
+    label: 'Pet',
+    category: 'Pets',
+    title: 'Missing or found pet',
+    titlePlaceholder: 'e.g. Small gray tabby cat',
+    colorPlaceholder: 'Describe coat color and markings',
+    descriptionPlaceholder: 'Include size, coat markings, collar, and last-seen area. Avoid posting a full home address or private contact details.',
+    brandPlaceholder: 'Optional',
+  },
+]
 
 function getLocalDateValue() {
   const now = new Date()
@@ -16,11 +69,18 @@ function getLocalDateValue() {
 
 function ReportForm({ editId }) {
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const toast = useToast()
   const { items, myItems, loading, error, refreshItems, addItem, updateItem } = useItems()
   const editItem = items.find((item) => item.id === editId)
   const canEdit = editItem && myItems.some((item) => item.id === editId)
-  const [status, setStatus] = useState(editItem?.status || 'lost')
+  const requestedStatus = searchParams.get('status')
+  const initialStatus = editItem?.status || (requestedStatus === 'found' ? 'found' : 'lost')
+  const [status, setStatus] = useState(initialStatus)
+  const [titleOverride, setTitleOverride] = useState(null)
+  const [categoryOverride, setCategoryOverride] = useState(null)
+  const [categoryTouched, setCategoryTouched] = useState(false)
+  const [activeTemplate, setActiveTemplate] = useState('')
   const [imageError, setImageError] = useState('')
   const [submitError, setSubmitError] = useState('')
   const [submitted, setSubmitted] = useState(false)
@@ -30,6 +90,7 @@ function ReportForm({ editId }) {
   const [imageFile, setImageFile] = useState(null)
   const [imageRemoved, setImageRemoved] = useState(false)
   const [formKey, setFormKey] = useState(0)
+  const lastTemplateCategoryRef = useRef('')
   const [coordinates, setCoordinates] = useState({
     latitude: editItem?.latitude ?? null,
     longitude: editItem?.longitude ?? null,
@@ -38,6 +99,9 @@ function ReportForm({ editId }) {
     editItem?.latitude != null && editItem?.longitude != null,
   )
   const today = getLocalDateValue()
+  const title = titleOverride ?? editItem?.title ?? ''
+  const category = categoryOverride ?? editItem?.category ?? ''
+  const selectedTemplate = reportTemplates.find((template) => template.id === activeTemplate)
 
   useEffect(() => {
     if (previewUrl.startsWith('blob:')) return () => URL.revokeObjectURL(previewUrl)
@@ -61,6 +125,18 @@ function ReportForm({ editId }) {
     setImageFile(file)
     setImageRemoved(false)
     setPreviewUrl(URL.createObjectURL(file))
+  }
+
+  function applyTemplate(template) {
+    if (!title.trim()) setTitleOverride(template.title)
+    if (
+      (!category || category === lastTemplateCategoryRef.current) &&
+      !categoryTouched
+    ) {
+      setCategoryOverride(template.category)
+      lastTemplateCategoryRef.current = template.category
+    }
+    setActiveTemplate(template.id)
   }
 
   async function handleSubmit(event) {
@@ -119,6 +195,11 @@ function ReportForm({ editId }) {
     setImageRemoved(false)
     setImageError('')
     setStatus('lost')
+    setTitleOverride('')
+    setCategoryOverride('')
+    setCategoryTouched(false)
+    lastTemplateCategoryRef.current = ''
+    setActiveTemplate('')
     setFormKey((key) => key + 1)
     navigate('/report')
   }
@@ -182,6 +263,23 @@ function ReportForm({ editId }) {
           <div className="report-form">
             <section className="form-section">
               <div className="form-section-heading"><span>01</span><div><h2>What happened?</h2><p>Start with the most important part.</p></div></div>
+              <div className="report-template-picker">
+                <span>Start with a quick template</span>
+                <div role="group" aria-label="Report templates">
+                  {reportTemplates.map((template) => (
+                    <button
+                      aria-pressed={activeTemplate === template.id}
+                      className={activeTemplate === template.id ? 'is-selected' : ''}
+                      key={template.id}
+                      onClick={() => applyTemplate(template)}
+                      type="button"
+                    >
+                      {template.label}
+                    </button>
+                  ))}
+                </div>
+                <small>Templates choose a category until you edit it and never replace entered details.</small>
+              </div>
               <fieldset className="status-selector">
                 <legend className="field-label">I want to report a <span>*</span></legend>
                 <div className="status-options">
@@ -190,11 +288,11 @@ function ReportForm({ editId }) {
                 </div>
               </fieldset>
               <div className="form-grid">
-                <label className="form-field field-span-two"><span>Item name <b>*</b></span><input name="title" placeholder="e.g. Blue hiking backpack" required maxLength="80" defaultValue={editItem?.title || ''} /></label>
-                <label className="form-field"><span>Category <b>*</b></span><select name="category" defaultValue={editItem?.category || ''} required><option value="" disabled>Select a category</option>{categories.filter((value) => value !== 'All items').map((value) => <option key={value}>{value}</option>)}</select></label>
-                <label className="form-field"><span>Color <b>*</b></span><input name="color" placeholder="e.g. Navy blue" required maxLength="40" defaultValue={editItem?.color || ''} /></label>
-                <label className="form-field field-span-two"><span>Description <b>*</b></span><textarea name="description" rows="4" placeholder="Anything that could help someone recognize it — details, marks, or what was inside." required minLength="12" maxLength="600" defaultValue={editItem?.description || ''} /><small>Try to include details only the owner would know.</small></label>
-                <label className="form-field"><span>Brand <em>Optional</em></span><input name="brand" placeholder="e.g. Patagonia" maxLength="50" defaultValue={editItem?.brand || ''} /></label>
+                <label className="form-field field-span-two"><span>Item name <b>*</b></span><input name="title" onChange={(event) => setTitleOverride(event.target.value)} placeholder={selectedTemplate?.titlePlaceholder || 'e.g. Blue hiking backpack'} required maxLength="80" value={title} /></label>
+                <label className="form-field"><span>Category <b>*</b></span><select name="category" onChange={(event) => { setCategoryOverride(event.target.value); setCategoryTouched(true); lastTemplateCategoryRef.current = '' }} required value={category}><option value="" disabled>Select a category</option>{categories.filter((value) => value !== 'All items').map((value) => <option key={value}>{value}</option>)}</select></label>
+                <label className="form-field"><span>Color <b>*</b></span><input name="color" placeholder={selectedTemplate?.colorPlaceholder || 'e.g. Navy blue'} required maxLength="40" defaultValue={editItem?.color || ''} /></label>
+                <label className="form-field field-span-two"><span>Description <b>*</b></span><textarea name="description" rows="4" placeholder={selectedTemplate?.descriptionPlaceholder || 'Anything that could help someone recognize it — details, marks, or what was inside.'} required minLength="12" maxLength="600" defaultValue={editItem?.description || ''} /><small>Try to include details only the owner would know.</small></label>
+                <label className="form-field"><span>Brand <em>Optional</em></span><input name="brand" placeholder={selectedTemplate?.brandPlaceholder || 'e.g. Patagonia'} maxLength="50" defaultValue={editItem?.brand || ''} /></label>
               </div>
             </section>
             <section className="form-section">
@@ -258,7 +356,7 @@ function ReportPage() {
   return (
     <>
       <title>{editId ? 'Edit report — FoundIt' : 'Report an item — FoundIt'}</title>
-      <ReportForm key={editId || 'new'} editId={editId} />
+      <ReportForm key={`${editId || 'new'}-${searchParams.get('status') || 'lost'}`} editId={editId} />
     </>
   )
 }

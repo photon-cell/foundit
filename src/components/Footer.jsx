@@ -1,5 +1,6 @@
 import { ArrowUpRight, Heart, MapPin } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import BrandMark from './BrandMark.jsx'
 
 function Footer() {
   return (
@@ -8,7 +9,7 @@ function Footer() {
         <div className="footer-top">
           <div className="footer-brand-block">
             <Link className="brand" to="/">
-              <span className="brand-mark" aria-hidden="true">f<span /></span>
+              <BrandMark />
               <span>found<span className="brand-it">it</span></span>
             </Link>
             <p>A little more hope, whenever something goes missing.</p>
