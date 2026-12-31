@@ -1,4 +1,4 @@
-import { supabase } from '../lib/supabaseClient.js'
+import { isSupabaseConfigured, supabase } from '../lib/supabaseClient.js'
 import { compressImage } from '../utils/imageCompression.js'
 
 const IMAGE_BUCKET = 'item-images'
@@ -8,6 +8,93 @@ const IMAGE_EXTENSIONS = {
   'image/png': 'png',
   'image/webp': 'webp',
 }
+
+const demoItems = [
+  {
+    id: 'demo-blue-backpack',
+    user_id: 'demo',
+    title: 'Blue backpack',
+    description: 'A navy backpack with a silver side pocket clip. Found near the east library entrance.',
+    category: 'Bags & luggage',
+    status: 'found',
+    workflow_status: 'Looking for matches',
+    is_resolved: false,
+    location: 'Central Library',
+    latitude: 27.7172,
+    longitude: 85.324,
+    date: '2026-12-29',
+    color: 'Navy blue',
+    brand: 'Osprey',
+    image_url: '/demo-backpack.svg',
+    image_path: null,
+    reporter_name: 'Maya R.',
+    reporter_initials: 'MR',
+    created_at: '2026-12-29T14:20:00.000Z',
+  },
+  {
+    id: 'demo-silver-watch',
+    user_id: 'demo',
+    title: 'Silver wrist watch',
+    description: 'A small silver watch with a worn leather strap and a black dial.',
+    category: 'Accessories',
+    status: 'lost',
+    workflow_status: 'Looking for matches',
+    is_resolved: false,
+    location: 'Riverside Park',
+    latitude: 27.7048,
+    longitude: 85.3086,
+    date: '2026-12-28',
+    color: 'Silver',
+    brand: 'Seiko',
+    image_url: '/demo-watch.svg',
+    image_path: null,
+    reporter_name: 'Noah K.',
+    reporter_initials: 'NK',
+    created_at: '2026-12-28T09:10:00.000Z',
+  },
+  {
+    id: 'demo-wireless-earbuds',
+    user_id: 'demo',
+    title: 'White wireless earbuds',
+    description: 'Wireless earbuds in a compact white charging case. A small blue sticker is on the lid.',
+    category: 'Electronics',
+    status: 'found',
+    workflow_status: 'Looking for matches',
+    is_resolved: false,
+    location: 'Metro Central',
+    latitude: 27.699,
+    longitude: 85.316,
+    date: '2026-12-27',
+    color: 'White',
+    brand: 'Apple',
+    image_url: '/demo-earbuds.svg',
+    image_path: null,
+    reporter_name: 'Elena S.',
+    reporter_initials: 'ES',
+    created_at: '2026-12-27T17:45:00.000Z',
+  },
+  {
+    id: 'demo-brown-wallet',
+    user_id: 'demo',
+    title: 'Brown leather wallet',
+    description: 'A slim brown leather wallet with a stitched edge and a brass zipper.',
+    category: 'Documents',
+    status: 'lost',
+    workflow_status: 'Looking for matches',
+    is_resolved: false,
+    location: 'Union Café',
+    latitude: 27.712,
+    longitude: 85.315,
+    date: '2026-12-26',
+    color: 'Brown',
+    brand: '',
+    image_url: '/demo-wallet.svg',
+    image_path: null,
+    reporter_name: 'Sam P.',
+    reporter_initials: 'SP',
+    created_at: '2026-12-26T12:30:00.000Z',
+  },
+]
 
 function mapItem(row) {
   const createdAt = row.created_at
@@ -98,6 +185,9 @@ function reporterDetails(user) {
 }
 
 export async function fetchItems() {
+  if (!isSupabaseConfigured || !supabase) {
+    return demoItems.map(mapItem)
+  }
   const { data, error } = await supabase
     .from('items')
     .select('*')

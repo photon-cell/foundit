@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useAuth } from '../hooks/useAuth.js'
 import { useToast } from '../hooks/useToast.js'
-import { supabase } from '../lib/supabaseClient.js'
+import { isSupabaseConfigured, supabase } from '../lib/supabaseClient.js'
 import { fetchClaimNotificationContext } from '../services/claimsService.js'
 import { fetchSavedSearches } from '../services/savedFeaturesService.js'
 import { matchesSavedSearch } from '../utils/savedFeatures.js'
@@ -48,7 +48,7 @@ export function NotificationsProvider({ children }) {
   }, [addNotification, user])
 
   useEffect(() => {
-    if (!user?.id) return undefined
+    if (!user?.id || !isSupabaseConfigured || !supabase) return undefined
     let active = true
     const channel = supabase.channel(`foundit-notifications-${user.id}`)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'claim_messages' }, async (payload) => {
